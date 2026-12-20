@@ -363,9 +363,9 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         clip = '' if contain_image else ' clip-path="url(#thumbnail)"'
         image_x, image_w = photo_x, photo_w
         if wide and contain_image:
-            # Center the logo above the right-hand metrics using a square slot.
+            # Give the logo a slight optical overhang past the right-hand metrics.
             image_w = photo_h
-            image_x = width - CARD_PAD - 56 - image_w//2
+            image_x = width - CARD_PAD - image_w + 18
         elements.append(
             f'<image href="{thumb[0]}" x="{image_x}" y="{photo_y}" width="{image_w}" height="{photo_h}" '
             f'preserveAspectRatio="xMidYMid {fit}"{clip} aria-hidden="true"/>'

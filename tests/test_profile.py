@@ -456,7 +456,7 @@ class Profile(unittest.TestCase):
                     image = svg.find(f".//{ns}image")
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
-                                         ("550", "54", "128", "128") if "-wide" in name else ("210", "119", "108", "74"))
+                                         ("560", "54", "128", "128") if "-wide" in name else ("210", "119", "108", "74"))
                         self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
                         self.assertIsNone(image.get("clip-path"))
                         self.assertTrue(image.get("href").startswith("data:image/png;base64,"))
