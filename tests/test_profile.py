@@ -334,7 +334,7 @@ class Profile(unittest.TestCase):
         chart = ET.fromstring(out["assets/generated/languages.svg"])
         sectors = chart.findall(f'.//{ns}g[@class="donut"]/{ns}path')
         swatches = chart.findall(f'.//{ns}circle[@r="4"]')
-        colors = list(render.CHART_COLORS[:4])
+        colors = list(render.LANGUAGE_COLORS[:4])
         self.assertEqual([x.get("fill") for x in sectors], colors)
         self.assertEqual([x.get("fill") for x in swatches], colors)
         for name, data in out.items():
@@ -355,8 +355,10 @@ class Profile(unittest.TestCase):
         languages = ET.fromstring(out["assets/generated/languages.svg"]).find(donut)
         left_ring = stats.find(ns+"circle")
         right_ring = languages.find(ns+"circle")
-        for field in ("cx", "cy", "r", "stroke-width", "stroke"):
+        for field in ("cx", "cy", "r", "stroke-width"):
             self.assertEqual(left_ring.get(field), right_ring.get(field))
+        self.assertEqual(left_ring.get("stroke"), render.THEME["copper"])
+        self.assertEqual(right_ring.get("stroke"), render.THEME["rose"])
         self.assertIn("Known counts", "".join(stats.itertext()))
 
         snapshot["stats"].update(stars=4, prs=3, issues=2, contributed_to=1)

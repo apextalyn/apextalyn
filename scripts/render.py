@@ -33,15 +33,15 @@ PALETTES = {
         "paper": "#0D1117", "ink": "#F3F4F7", "muted": "#A9B2BD",
         "rule": "#3B4652", "track": "#212A34", "chip": "#261912",
         "accent": "#DB8966", "accent_ink": "#DB8966",
-        "clay": "#DB8966", "sage": "#9FB3A2", "ochre": "#C7A16B",
-        "rose": "#BE92A0", "slate": "#8FA6BC",
+        "copper": "#C98269", "ochre": "#C9A265", "olive": "#A4AE85",
+        "slate": "#93A5B0", "mauve": "#A994AA", "rose": "#C58D9B", "sand": "#CAB190",
     },
     "light": {
         "paper": "#FFFAF7", "ink": "#230500", "muted": "#574943",
         "rule": "#D9CDC6", "track": "#EEE3DD", "chip": "#F6E5DD",
         "accent": "#DB8966", "accent_ink": "#A14C32",
-        "clay": "#A65740", "sage": "#527567", "ochre": "#94662F",
-        "rose": "#8D5E70", "slate": "#5B7187",
+        "copper": "#A05D46", "ochre": "#8A642D", "olive": "#606F4B",
+        "slate": "#586D77", "mauve": "#795B7A", "rose": "#925E6F", "sand": "#826649",
     },
 }
 # SVG images inherit the GitHub page's color-scheme, including manually selected themes.
@@ -55,10 +55,10 @@ THEME_STYLE = (
                        if THEME[role] != PALETTES["light"][role])
     + '}}</style>'
 )
-CHART_COLORS = tuple(THEME[role] for role in ("clay", "sage", "ochre", "rose", "slate"))
+LANGUAGE_COLORS = tuple(THEME[role] for role in ("rose", "sand", "slate", "olive", "copper"))
 STATS_COLORS = {
     icon: THEME[role] for icon, role in (
-        ("star", "ochre"), ("commit", "clay"), ("pull", "slate"), ("issue", "rose"), ("repo", "sage"),
+        ("star", "ochre"), ("commit", "copper"), ("pull", "slate"), ("issue", "mauve"), ("repo", "olive"),
     )
 }
 ICONS = {
@@ -699,10 +699,10 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
 
     languages = sorted(((name, n) for name, n in language_bytes.items() if n),
                        key=lambda pair: (-pair[1], pair[0].casefold(), pair[0]))
-    palette = CHART_COLORS
+    palette = LANGUAGE_COLORS
     if len(languages) > 5:
         languages = languages[:4] + [("Other", sum(n for _, n in languages[4:]))]
-        palette = (*CHART_COLORS[:4], THEME["muted"])
+        palette = (*LANGUAGE_COLORS[:4], THEME["muted"])
     colors = {name: color for (name, _), color in zip(languages, palette)}
 
     files: dict[str, bytes] = {}

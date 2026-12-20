@@ -110,6 +110,7 @@ project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
 
 Top Languages shows the source-byte split for featured public repositories.
-Both charts use the profile's color palette in each theme. The language
-legend and the project language markers use the same color for each
-displayed language. The grouped Other segment uses a neutral color.
+The statistics chart uses a copper-led palette, and the language chart uses
+a rose-led palette. The language legend and the project language markers
+share the same colors in each theme. The grouped Other segment uses a
+neutral color.
