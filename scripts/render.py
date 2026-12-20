@@ -56,7 +56,11 @@ THEME_STYLE = (
     + '}}</style>'
 )
 CHART_COLORS = tuple(THEME[role] for role in ("clay", "sage", "ochre", "rose", "slate"))
-AUTHORED_COLORS = dict(zip(("commit", "pull", "issue"), CHART_COLORS))
+STATS_COLORS = {
+    icon: THEME[role] for icon, role in (
+        ("star", "ochre"), ("commit", "clay"), ("pull", "slate"), ("issue", "rose"), ("repo", "sage"),
+    )
+}
 ICONS = {
     "repo": "M3 2.5h8.5v9H3V2.5Zm0 7h8.5M5 11.5v2l2-1.3 2 1.3v-2",
     "star": "M8 1.6l1.9 4.1 4.5 .5-3.3 3 .9 4.4-4-2.2-4 2.2 .9-4.4-3.3-3 4.5-.5Z",
@@ -571,15 +575,14 @@ def _stats_card(
     theme = THEME
     heading = "GitHub Stats"
     body = [_text(CARD_PAD, 40, heading, 22, theme["accent_ink"])]
-    for i, (icon, (label, number, _)) in enumerate(zip(("star", "commit", "pull", "issue", "repo"), rows)):
+    for i, ((icon, color), (label, number, _)) in enumerate(zip(STATS_COLORS.items(), rows)):
         y = 74+ROW_GAP*i
         size = 11 if number is None else 14
         value = _stats_value(number)
         if number is not None and _width(value, size) > 54:
             value = _metric_value(number)
-        color = AUTHORED_COLORS.get(icon, theme["muted"]) if slices and number else theme["muted"]
         body.extend([
-            _icon(icon, CARD_PAD, y-14, color, 16),
+            _icon(icon, CARD_PAD, y-14, color if number is not None else theme["muted"], 16),
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
             _text(160, y, value, size, theme["muted"]),
         ])
@@ -642,17 +645,14 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             f"{_stats_value(number)} ({scope})" for label, number, scope in stats
         ) + "."
     )
-    authored = [(number, color) for (_, number, _), color in zip(stats[1:4], AUTHORED_COLORS.values())]
-    activity_slices = [(number, color) for number, color in authored if number]
-    if any(number is None for number, _ in authored):
-        activity_slices = []
-        activity_caption = "Mix unavailable"
-        stats_alt += " The authored activity distribution is unavailable."
-    elif activity_slices:
-        activity_caption = "Authored activity"
-        stats_alt += " The chart shows the share of authored commits, pull requests, and issues."
+    stats_slices = [(number, color) for (_, number, _), color in zip(stats, STATS_COLORS.values()) if number]
+    stats_caption = "Displayed counts"
+    if any(number is None for _, number, _ in stats):
+        stats_caption = "Known counts"
+    if stats_slices:
+        stats_alt += " The chart compares the available counts displayed on this card."
     else:
-        activity_caption = "No authored activity"
+        stats_caption = "No positive counts"
     profile, months, profile_alt = _profile_data(account, info, snapshot, year)
 
     available = {repo.casefold(): facts for repo, facts in snapshot["projects"].items()}
@@ -750,7 +750,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
 
     for stem, compact in (("activity", False), ("activity-compact", True)):
         files[f"{OUT}/{stem}.svg"] = _profile_card(account, profile, months, profile_alt, compact=compact)
-    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, activity_slices, activity_caption)
+    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, stats_slices, stats_caption)
     files[f"{OUT}/languages.svg"] = _language_card(languages, covered, len(projects), colors)
 
     language_total = sum(n for _, n in languages)

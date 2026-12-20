@@ -343,11 +343,11 @@ class Profile(unittest.TestCase):
                 dot = project.find(f'.//{ns}circle[@r="6"]')
                 self.assertEqual(dot.get("fill"), colors[0])
 
-    def test_stats_donut_matches_language_donut_and_excludes_non_activity_totals(self):
+    def test_stats_donut_compares_all_displayed_counts(self):
         snapshot = copy.deepcopy(self.snapshot)
         repo = self.config["projects"][0]["repo"]
         snapshot["projects"][repo]["languages"] = {"Lua": 100}
-        snapshot["stats"].update(stars=400, commits=10, prs=0, issues=0, contributed_to=200)
+        snapshot["stats"].update(stars=0, commits=10, prs=0, issues=0, contributed_to=None)
         ns = "{http://www.w3.org/2000/svg}"
         donut = f'.//{ns}g[@class="donut"]'
         out = refresh.outputs(self.config, snapshot)
@@ -357,19 +357,14 @@ class Profile(unittest.TestCase):
         right_ring = languages.find(ns+"circle")
         for field in ("cx", "cy", "r", "stroke-width", "stroke"):
             self.assertEqual(left_ring.get(field), right_ring.get(field))
-        self.assertIn("Authored activity", "".join(stats.itertext()))
+        self.assertIn("Known counts", "".join(stats.itertext()))
 
-        for prs, color, caption in ((5, render.THEME["sage"], "Authored activity"),
-                                     (None, render.THEME["track"], "Mix unavailable")):
-            snapshot["stats"]["prs"] = prs
-            out = refresh.outputs(self.config, snapshot)
-            stats = ET.fromstring(out["assets/generated/stats.svg"]).find(donut)
-            self.assertIn(caption, "".join(stats.itertext()))
-            if prs is None:
-                self.assertEqual(stats.find(ns+"circle").get("stroke"), color)
-            else:
-                self.assertEqual([path.get("fill") for path in stats.findall(ns+"path")],
-                                 [render.THEME["clay"], color])
+        snapshot["stats"].update(stars=4, prs=3, issues=2, contributed_to=1)
+        out = refresh.outputs(self.config, snapshot)
+        stats = ET.fromstring(out["assets/generated/stats.svg"]).find(donut)
+        self.assertIn("Displayed counts", "".join(stats.itertext()))
+        self.assertEqual([path.get("fill") for path in stats.findall(ns+"path")],
+                         list(render.STATS_COLORS.values()))
 
     def test_unavailable_project_is_not_listed(self):
         config = copy.deepcopy(self.config)

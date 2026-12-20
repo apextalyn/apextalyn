@@ -78,9 +78,9 @@ Activity layout is selected independently based on viewport width.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
-Its donut shows the distribution of authored commits, pull requests and
-issues when all three counts are available. Stars and repository counts remain
-separate figures.
+Its donut compares the five displayed counts: stars, commits, pull requests,
+issues, and repositories contributed to. Positive counts determine sector
+sizes. Zero and unavailable counts remain in the list.
 [Stars](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user)
 are the current stars on all owned public repositories; stars that were
 removed and repositories that are no longer public are not included. PRs and
