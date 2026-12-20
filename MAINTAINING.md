@@ -75,7 +75,8 @@ source bytes and the latest verified release when available. The Active ribbon
 repeats every seven seconds. The system's
 reduced-motion preference selects a still version. Archived projects and local
 PNG previews are still. The SVGs use the page's color scheme, and the compact
-Activity layout is selected independently based on viewport width.
+Activity layout is selected independently based on viewport width. A highlight
+sweeps over the Activity curve only when the viewer allows motion.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
@@ -112,7 +113,9 @@ The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
 project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
 
-Top Languages shows the source-byte split for featured public repositories.
+Top Languages shows the current source-byte split across all owned public
+repositories, including repositories outside the Projects section. It uses
+[GitHub's language counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages).
 The statistics chart uses a copper-led palette, and the language chart uses
 a rose-led palette. The language legend and the project language markers
 share the same colors in each theme. The grouped Other segment uses a

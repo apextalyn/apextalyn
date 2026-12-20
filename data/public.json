@@ -412,6 +412,15 @@
     "end": "2026-12-20",
     "start": "2025-12-21"
   },
+  "owned_languages": {
+    "apextalyn/aether-architect": {
+      "Lua": 1216174,
+      "Python": 110262
+    },
+    "apextalyn/apextalyn": {
+      "Python": 113421
+    }
+  },
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,

@@ -195,8 +195,9 @@ class LifetimeStats(unittest.TestCase):
             return {"total_count": len(items), "incomplete_results": False, "items": items}, None
 
         with patch.object(github, "_api_json", side_effect=api) as api_calls:
-            activity, stats = github._activity_and_stats(
+            activity, stats, owned = github._activity_and_stats(
                 {"login": login, "created_at": first, "public_repos": 2}, None, today=today)
+        self.assertEqual(set(owned), {primary["full_name"].casefold(), second["full_name"].casefold()})
         self.assertEqual(stats, {"start": first, "end": str(today), "stars": 5,
                                  "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
         self.assertEqual(sum(activity["days"]), 2)
@@ -307,6 +308,9 @@ class Profile(unittest.TestCase):
         snapshot["contributions"] = {"start": first.isoformat(), "end": as_of.isoformat(), "days": days}
         snapshot["activity"]["end"] = as_of.isoformat()
         out = refresh.outputs(self.config, snapshot)
+        for stem in ("activity", "activity-compact"):
+            self.assertIn(b"<animateTransform", out[f"assets/generated/{stem}.svg"])
+            self.assertNotIn(b"<animateTransform", out[f"assets/generated/{stem}-still.svg"])
         self.assertEqual(out["assets/generated/stats.svg"],
                          refresh.outputs(self.config, self.snapshot)["assets/generated/stats.svg"])
         activity = ET.fromstring(out["assets/generated/activity.svg"])
@@ -377,11 +381,10 @@ class Profile(unittest.TestCase):
         readme = files["README.md"].decode("utf-8")
         folder = refresh.CARD_DIR
         compact = f"{folder}/activity-compact.svg"
-        self.assertIn(
-            f'<picture><source media="{render.COMPACT_MEDIA}" srcset="{compact}">'
-            f'<img src="{folder}/activity.svg" alt=',
-            readme,
-        )
+        self.assertIn(f'<source media="{render.COMPACT_MEDIA}" srcset="{compact}">', readme)
+        self.assertIn(f'media="{render.COMPACT_MEDIA} and (prefers-reduced-motion: reduce)" '
+                      f'srcset="{folder}/activity-compact-still.svg"', readme)
+        self.assertIn(f'media="(prefers-reduced-motion: reduce)" srcset="{folder}/activity-still.svg"', readme)
         self.assertNotIn(f"{folder}/activity-compact-dark.svg", files)
         self.assertNotIn("contributing-ov-file", readme)
         self.assertNotIn("prefers-color-scheme", readme)
@@ -401,9 +404,16 @@ class Profile(unittest.TestCase):
         snapshot["projects"][repo].update(
             languages={"Rust": 400, "Lua": 300, "Python": 200, "Fixture": 100}, archived=False,
         )
+        snapshot["owned_languages"] = {
+            repo: snapshot["projects"][repo]["languages"],
+            f'{config["account"]}/not-featured': {"Python": 150},
+        }
         out = refresh.outputs(config, snapshot)
         ns = "{http://www.w3.org/2000/svg}"
         chart = ET.fromstring(out["assets/generated/languages.svg"])
+        self.assertIn("Python: 30.4% (350 bytes)", chart.find(ns+"desc").text)
+        self.assertIn("2 of 2 owned public repositories", chart.find(ns+"desc").text)
+        self.assertNotIn(b"not-featured", out["README.md"])
         sectors = chart.findall(f'.//{ns}g[@class="donut"]/{ns}path')
         swatches = chart.findall(f'.//{ns}circle[@r="4"]')
         colors = list(render.LANGUAGE_COLORS[:4])
@@ -419,6 +429,7 @@ class Profile(unittest.TestCase):
         snapshot = copy.deepcopy(self.snapshot)
         repo = self.config["projects"][0]["repo"]
         snapshot["projects"][repo]["languages"] = {"Lua": 100}
+        snapshot["owned_languages"] = {repo: {"Lua": 100}}
         snapshot["stats"].update(stars=0, commits=10, prs=0, issues=0, contributed_to=None)
         ns = "{http://www.w3.org/2000/svg}"
         donut = f'.//{ns}g[@class="donut"]'
@@ -431,12 +442,13 @@ class Profile(unittest.TestCase):
             self.assertEqual(left_ring.get(field), right_ring.get(field))
         self.assertEqual(left_ring.get("stroke"), render.THEME["copper"])
         self.assertEqual(right_ring.get("stroke"), render.THEME["rose"])
-        self.assertIn("Known counts", "".join(stats.itertext()))
+        self.assertIsNone(stats.find(ns+"text"))
+        self.assertIsNone(languages.find(ns+"text"))
 
         snapshot["stats"].update(stars=4, prs=3, issues=2, contributed_to=1)
         out = refresh.outputs(self.config, snapshot)
         stats = ET.fromstring(out["assets/generated/stats.svg"]).find(donut)
-        self.assertIn("Displayed counts", "".join(stats.itertext()))
+        self.assertIsNone(stats.find(ns+"text"))
         self.assertEqual([path.get("fill") for path in stats.findall(ns+"path")],
                          list(render.STATS_COLORS.values()))
 

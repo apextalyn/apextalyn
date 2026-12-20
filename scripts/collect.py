@@ -383,6 +383,15 @@ def _release_downloads(path, repo, today):
     return total if counted else None
 
 
+def _repository_languages(slug):
+    langs = _object(_api_json(f"/repos/{slug}/languages")[0], f"languages for {slug}")
+    for lang in langs:
+        if not isinstance(lang, str) or not lang or not lang.isprintable():
+            raise CollectError(f"Invalid language name for {slug}")
+        _count(langs, lang, f"languages for {slug}")
+    return dict(sorted(langs.items()))
+
+
 def _project(slug, today=None):
     today = today or datetime.now(UTC).date()
     path = f"/repos/{slug}"
@@ -398,17 +407,12 @@ def _project(slug, today=None):
             or any(not isinstance(topic, str) or not _TOPIC.fullmatch(topic) for topic in topics)
             or len(set(topics)) != len(topics)):
         raise CollectError(f"Invalid public topics for {slug}")
-    langs = _object(_api_json(f"{path}/languages")[0], f"languages for {slug}")
-    for lang in langs:
-        if not isinstance(lang, str) or not lang or not lang.isprintable():
-            raise CollectError(f"Invalid language name for {slug}")
-        _count(langs, lang, f"languages for {slug}")
     return {
         "stars": _count(data, "stargazers_count", f"stars for {slug}"),
         "forks": _count(data, "forks_count", f"forks for {slug}"),
         "archived": data["archived"],
         "latest_release": _latest_release(path, slug),
-        "languages": dict(sorted(langs.items())),
+        "languages": _repository_languages(slug),
         "topics": topics,
         "downloads": _release_downloads(path, slug, today),
     }
@@ -681,6 +685,7 @@ def _activity_and_stats(account, token, *, today=None):
     activity = _public_events(login, token, today=today, contribution_from=first,
                               contribution_repos=contribution_repos)
     stars = _owned_stars(login, account["public_repos"], canonical_repos=canonical_repos, repo_ids=repo_ids)
+    owned_repos = tuple(repo_ids) if stars is not None else None
     commits = _unique_commits(login, first, today, canonical_repos=canonical_repos,
                               contribution_repos=contribution_repos)
     prs = _authored_issues(login, first, today, pull_requests=True, contribution_slugs=contribution_slugs)
@@ -691,7 +696,7 @@ def _activity_and_stats(account, token, *, today=None):
         "stars": stars, "commits": commits, "prs": prs, "issues": issues,
         "contributed_to": len(contribution_repos) or None,
     }
-    return activity, stats
+    return activity, stats, owned_repos
 
 
 def collect(config: dict, token: str | None = None) -> dict:
@@ -707,7 +712,12 @@ def collect(config: dict, token: str | None = None) -> dict:
     name, slugs = _configured_names(config)
     account = _account(name)
     projects = {slug: _project(slug, today) for slug in slugs}
-    activity, stats = _activity_and_stats(account, token, today=today)
+    activity, stats, owned_repos = _activity_and_stats(account, token, today=today)
+    featured_languages = {slug.casefold(): facts["languages"] for slug, facts in projects.items()}
+    owned_languages = None if owned_repos is None else {
+        slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug)
+        for slug in owned_repos
+    }
     contributions = _profile_contributions(name, today)
     return {"account": account, "projects": projects, "activity": activity, "stats": stats,
-            "contributions": contributions}
+            "contributions": contributions, "owned_languages": owned_languages}

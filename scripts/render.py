@@ -443,7 +443,7 @@ def _contribution_curve(points: list[tuple[float, float]]) -> str:
 
 def _profile_card(
     account: str, rows: list[tuple[str, str]], months: list[tuple[str, int]],
-    description: str, *, compact: bool,
+    description: str, *, compact: bool, motion: bool,
 ) -> bytes:
     width, height = (PAIR_CARD_WIDTH, 234) if compact else (PROFILE_WIDTH, 200)
     left, top, baseline = (CARD_PAD, 144, 200) if compact else (265, 50, 160)
@@ -507,6 +507,26 @@ def _profile_card(
         x, y = points[0]
         body.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2" fill="{theme["accent_ink"]}"/>')
 
+    if motion and peak and len(points) > 1:
+        glint_width = min(points[-1][0]-points[0][0], (right-left)*0.28)
+        start = points[0][0]-glint_width
+        end = points[-1][0]+2
+        body.extend([
+            '<style>@media (prefers-reduced-motion: no-preference){.activity-glint{display:inline}}</style>',
+            f'<defs><linearGradient id="activity-glint" gradientUnits="userSpaceOnUse" '
+            f'x1="0" x2="{glint_width:.3f}" y1="0" y2="0">'
+            f'<stop offset="0" stop-color="{theme["accent"]}" stop-opacity="0"/>'
+            f'<stop offset="0.52" stop-color="{theme["ink"]}" stop-opacity="0.76"/>'
+            f'<stop offset="1" stop-color="{theme["accent"]}" stop-opacity="0"/>'
+            '<animateTransform attributeName="gradientTransform" type="translate" '
+            f'values="{start:.3f} 0;{start:.3f} 0;{end:.3f} 0;{end:.3f} 0" '
+            'keyTimes="0;0.14;0.53;1" dur="8s" repeatCount="indefinite"/>'
+            '</linearGradient></defs>',
+            '<g class="activity-glint" display="none" aria-hidden="true">',
+            f'<path d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="url(#activity-glint)" opacity="0.16"/>',
+            f'<path d="{rail}" fill="none" stroke="url(#activity-glint)" stroke-width="1.7"/>',
+            '</g>',
+        ])
     for index, label in enumerate(MONTHS):
         x = left+index*step
         body.extend([f'<path class="month-tick" d="M{x:.2f} {baseline}v5" stroke="{theme["rule"]}"/>',
@@ -541,7 +561,7 @@ def _stats_value(value: int | None) -> str:
     return "Unavailable" if value is None else f"{value:,}"
 
 
-def _donut(slices: list[tuple[int, str]], caption: str) -> list[str]:
+def _donut(slices: list[tuple[int, str]]) -> list[str]:
     slices = [(value, color) for value, color in slices if value > 0]
     cx, cy = DONUT_CENTER
     outer, inner = DONUT_OUTER, DONUT_INNER
@@ -567,16 +587,12 @@ def _donut(slices: list[tuple[int, str]], caption: str) -> list[str]:
             body.append(f'<path d="{sector}" fill="{color}" stroke="{THEME["paper"]}" '
                         f'stroke-width="{stroke:.3f}" stroke-linejoin="round"/>')
             angle = end
-    body.extend([
-        f'<text x="{cx}" y="{cy+outer+21}" text-anchor="middle" font-size="11" '
-        f'fill="{THEME["muted"]}">{escape(caption)}</text>',
-        '</g>',
-    ])
+    body.append('</g>')
     return body
 
 
 def _stats_card(
-    rows: list[tuple[str, int | None, str]], description: str, slices: list[tuple[int, str]], caption: str,
+    rows: list[tuple[str, int | None, str]], description: str, slices: list[tuple[int, str]],
 ) -> bytes:
     theme = THEME
     heading = "GitHub Stats"
@@ -592,12 +608,12 @@ def _stats_card(
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
             _text(160, y, value, size, theme["muted"]),
         ])
-    body.extend(_donut(slices, caption))
+    body.extend(_donut(slices))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
 def _language_card(
-    languages: list[tuple[str, int]], covered: int, total_projects: int, colors: dict[str, str],
+    languages: list[tuple[str, int]], scope: str, colors: dict[str, str],
 ) -> bytes:
     heading = "Top Languages"
     total_bytes = sum(amount for _, amount in languages)
@@ -614,12 +630,11 @@ def _language_card(
                 _text(label_x, y, _short(name, 150-label_x, 14), 14, THEME["muted"]),
                 _text(160, y, f"{amount/total_bytes:.1%}", 14, THEME["muted"]),
             ])
-        scope = f"Source bytes in {covered} of {total_projects} featured public repositories with data"
-        description = scope + ". " + "; ".join(
+        description = f"Language share by source bytes {scope}. " + "; ".join(
             f"{name}: {amount/total_bytes:.1%} ({amount:,} bytes)" for name, amount in languages
         )
     slices = [(amount, colors[name]) for name, amount in languages]
-    body.extend(_donut(slices, "Source bytes"))
+    body.extend(_donut(slices))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
@@ -652,20 +667,13 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         ) + "."
     )
     stats_slices = [(number, color) for (_, number, _), color in zip(stats, STATS_COLORS.values()) if number]
-    stats_caption = "Displayed counts"
-    if any(number is None for _, number, _ in stats):
-        stats_caption = "Known counts"
     if stats_slices:
         stats_alt += " The chart compares the available counts displayed on this card."
-    else:
-        stats_caption = "No positive counts"
     profile, months, profile_alt = _profile_data(account, info, snapshot, year)
 
     available = {repo.casefold(): facts for repo, facts in snapshot["projects"].items()}
     projects = []
     seen = set()
-    language_bytes: Counter[str] = Counter()
-    covered = 0
 
     for source in config["projects"]:
         repo = source["repo"]
@@ -680,10 +688,8 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if type(facts["archived"]) is not bool:
             raise ValueError("Archived status must be a boolean")
         language_values = {_plain(name): _count(n) for name, n in facts["languages"].items()}
-        language_bytes.update(language_values)
         language = min((name for name, n in language_values.items() if n),
                        key=lambda name: (-language_values[name], name.casefold(), name), default=None)
-        covered += int(language is not None)
         thumbnail = _thumbnail(root, source["image"], source["image_alt"]) if source["image"] else None
         image_fit = source.get("image_fit", "cover")
         if image_fit not in ("contain", "cover"):
@@ -703,6 +709,19 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             "language": language,
         })
 
+    if "owned_languages" in snapshot:
+        entries = (snapshot["owned_languages"] or {}).values()
+        scope_label = "owned public repositories"
+    else:
+        entries = [facts["languages"] for facts in available.values()]
+        scope_label = "featured public repositories"
+    language_bytes: Counter[str] = Counter()
+    covered = 0
+    for entry in entries:
+        counts = {_plain(name): _count(n) for name, n in entry.items()}
+        language_bytes.update(counts)
+        covered += int(any(counts.values()))
+    scope = f"in {covered} of {len(entries)} {scope_label}"
     languages = sorted(((name, n) for name, n in language_bytes.items() if n),
                        key=lambda pair: (-pair[1], pair[0].casefold(), pair[0]))
     palette = LANGUAGE_COLORS
@@ -755,18 +774,26 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         tiles.append(f'<a href="{escape(project["repo"])}">{image}</a>')
 
     for stem, compact in (("activity", False), ("activity-compact", True)):
-        files[f"{OUT}/{stem}.svg"] = _profile_card(account, profile, months, profile_alt, compact=compact)
-    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, stats_slices, stats_caption)
-    files[f"{OUT}/languages.svg"] = _language_card(languages, covered, len(projects), colors)
+        for suffix, motion in (("", True), ("-still", False)):
+            files[f"{OUT}/{stem}{suffix}.svg"] = _profile_card(
+                account, profile, months, profile_alt, compact=compact, motion=motion,
+            )
+    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, stats_slices)
+    files[f"{OUT}/languages.svg"] = _language_card(languages, scope, colors)
 
     language_total = sum(n for _, n in languages)
     languages_alt = (
-        f"Language share by source bytes in {covered} of {len(projects)} featured public repositories: "
+        f"Language share by source bytes {scope}: "
         + ", ".join(f"{name} {n/language_total:.1%}" for name, n in languages)
-        if language_total else "No language data in the featured public repository snapshot."
+        if language_total else "No language data in the public repository snapshot."
     )
     stats_html = f'<a href="{GITHUB}/{account}">{_picture("stats", stats_alt, PAIR_CARD_WIDTH)}</a>'
-    activity_source = f'<source media="{COMPACT_MEDIA}" srcset="{OUT}/activity-compact.svg">'
+    reduced = "(prefers-reduced-motion: reduce)"
+    activity_source = (
+        f'<source media="{COMPACT_MEDIA} and {reduced}" srcset="{OUT}/activity-compact-still.svg">'
+        f'<source media="{COMPACT_MEDIA}" srcset="{OUT}/activity-compact.svg">'
+        f'<source media="{reduced}" srcset="{OUT}/activity-still.svg">'
+    )
     if tiles:
         readme.append("## Projects")
         intro = _plain(config.get("intro", ""))

@@ -25,7 +25,6 @@
 <path d="M268.0000 64.0000A44 44 0 0 1 276.5840 64.8454L273.0723 82.4996A26 26 0 0 0 268.0000 82.0000Z" fill="var(--ochre,#8A642D)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M276.5840 64.8454A44 44 0 1 1 259.4160 64.8454L262.9277 82.4996A26 26 0 1 0 273.0723 82.4996Z" fill="var(--copper,#A05D46)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M259.4160 64.8454A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 262.9277 82.4996Z" fill="var(--olive,#606F4B)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
-<text x="268" y="173" text-anchor="middle" font-size="11" fill="var(--muted,#574943)">Displayed counts</text>
 </g>
 </g>
 <rect x="0.5" y="0.5" width="347" height="199" rx="6" fill="none" stroke="var(--rule,#D9CDC6)"/>
