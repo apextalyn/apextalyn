@@ -40,6 +40,17 @@ PALETTES = {
         "accent": "#CC7D5E", "accent_ink": "#8C432E",
     },
 }
+# SVG images inherit the GitHub page's color-scheme, including manually selected themes.
+THEME = {
+    role: light if light == PALETTES["dark"][role] else f"var(--{role},{light})"
+    for role, light in PALETTES["light"].items()
+}
+THEME_STYLE = (
+    '<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){'
+    + 'svg{' + ''.join(f'--{role}:{PALETTES["dark"][role]};' for role in THEME
+                       if THEME[role] != PALETTES["light"][role])
+    + '}.light-palette{display:none}.dark-palette{display:inline}}</style>'
+)
 ICONS = {
     "repo": "M3 2.5h8.5v9H3V2.5Zm0 7h8.5M5 11.5v2l2-1.3 2 1.3v-2",
     "star": "M8 1.6l1.9 4.1 4.5 .5-3.3 3 .9 4.4-4-2.2-4 2.2 .9-4.4-3.3-3 4.5-.5Z",
@@ -229,19 +240,26 @@ def _rule(x: int, y: int, width: int, color: str) -> str:
     return f'<path d="M{x} {y}h{width}" stroke="{color}" stroke-width="1"/>'
 
 
+def _themed(light: str, dark: str) -> str:
+    if light == dark:
+        return light
+    return f'<g class="light-palette">{light}</g><g class="dark-palette">{dark}</g>'
+
+
 def _card(
-    w: int, h: int, theme: dict, title: str, description: str, body: list[str], *, radius: int = 5,
+    w: int, h: int, title: str, description: str, body: list[str], *, radius: int = 5,
 ) -> bytes:
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
         'role="img" aria-labelledby="card-title card-description">',
         f'<title id="card-title">{escape(title)}</title>',
         f'<desc id="card-description">{escape(description)}</desc>',
-        _rect(0, 0, w, h, theme["paper"], radius),
+        THEME_STYLE,
+        _rect(0, 0, w, h, THEME["paper"], radius),
         f'<g font-family="{FONT}">',
         *body, '</g>',
         f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="{radius}" '
-        f'fill="none" stroke="{theme["rule"]}"/>',
+        f'fill="none" stroke="{THEME["rule"]}"/>',
         '</svg>',
     ]
     return ("\n".join(lines) + "\n").encode("utf-8")
@@ -277,7 +295,7 @@ def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]
         items.append(
             "<style>"
             f"@keyframes status-travel{{from{{transform:translateX(0px)}}to{{transform:translateX(-{step:.2f}px)}}}}"
-            "@media (prefers-reduced-motion: no-preference){.status-pixels{animation:status-travel 4.95s linear infinite}}"
+            ".status-pixels{animation:status-travel 4.95s linear infinite}"
             "@media (prefers-reduced-motion: reduce){.status-pixels{animation:none}}"
             "</style>"
         )
@@ -310,8 +328,9 @@ def _metric_value(count: int) -> str:
     return str(count)
 
 
-def _project_card(project: dict, theme: dict, colors: dict[str, str], description: str, *, motion: bool) -> bytes:
+def _project_card(project: dict, colors: dict[str, str], description: str, *, motion: bool) -> bytes:
     width, height = PROJECT_WIDTH, PROJECT_HEIGHT
+    theme = THEME
     thumb = project["thumbnail"]
     left, photo_x, photo_y = 20, 262, 124
     elements = [
@@ -385,13 +404,16 @@ def _project_card(project: dict, theme: dict, colors: dict[str, str], descriptio
 
     language = project["language"]
     if language:
-        fill = _language_color(language, colors, theme)
+        dots = [
+            f'<circle cx="26" cy="178" r="6" fill="{_language_color(language, colors, palette)}"/>'
+            for palette in (PALETTES["light"], PALETTES["dark"])
+        ]
         elements.extend([
-            f'<circle cx="26" cy="178" r="6" fill="{fill}"/>',
+            _themed(*dots),
             _text(38, 182, _short(language, limit-38, 12), 12, theme["muted"]),
         ])
     elements.append("</g>")
-    return _card(width, height, theme, project["title"], description, elements, radius=6)
+    return _card(width, height, project["title"], description, elements, radius=6)
 
 
 def _profile_data(
@@ -440,7 +462,7 @@ def _profile_data(
 
 def _profile_card(
     account: str, rows: list[tuple[str, str]], months: list[tuple[str, int]],
-    description: str, theme: dict, *, compact: bool,
+    description: str, *, compact: bool,
 ) -> bytes:
     width, height = (PAIR_CARD_WIDTH, 234) if compact else (PROFILE_WIDTH, 200)
     left, right, top, baseline = (30, width-44, 144, 200) if compact else (265, 645, 50, 160)
@@ -448,12 +470,7 @@ def _profile_card(
     info_x = CARD_PAD+21
     limit = width-CARD_PAD-info_x if compact else left-info_x-16
     body = []
-    if compact:
-        # The compact source is viewport-only; the SVG inherits the host's color-scheme.
-        roles = ("paper", "rule", "muted", "accent_ink")
-        colors = "".join(f"--activity-{role}:{PALETTES['dark'][role]};" for role in roles)
-        body.append(f"<style>@media (prefers-color-scheme: dark){{svg{{{colors}}}}}</style>")
-        theme = {**theme, **{role: f"var(--activity-{role},{theme[role]})" for role in roles}}
+    theme = THEME
     body.append(_text(CARD_PAD, name_y, _short(account, limit+21, 22), 22, theme["accent_ink"]))
     for i, (icon, label) in enumerate(rows):
         y = first_y+i*row_gap
@@ -462,7 +479,7 @@ def _profile_card(
 
     if not months:
         body.append(_text(left, 137 if compact else 105, "Annual contributions unavailable", 13, theme["muted"]))
-        return _card(width, height, theme, f"{account} profile", description, body)
+        return _card(width, height, f"{account} profile", description, body)
 
     body.append(_text(right, 133 if compact else 35, "GitHub contributions", 10, theme["muted"], end=True))
     peak = max(count for _, count in months)
@@ -498,7 +515,7 @@ def _profile_card(
         body.extend([f'<path class="month-tick" d="M{x:.2f} {baseline}v5" stroke="{theme["rule"]}"/>',
                      f'<text class="month-label" x="{x:.2f}" y="{baseline+16}" font-size="10" '
                      f'fill="{theme["muted"]}" text-anchor="middle">{label}</text>'])
-    return _card(width, height, theme, f"{account} profile", description, body)
+    return _card(width, height, f"{account} profile", description, body)
 
 
 def _stats_rows(data: dict, created: str) -> list[tuple[str, int | None, str]]:
@@ -527,8 +544,9 @@ def _stats_value(value: int | None) -> str:
     return "Unavailable" if value is None else f"{value:,}"
 
 
-def _stats_card(rows: list[tuple[str, int | None, str]], description: str, theme: dict, mark: str) -> bytes:
+def _stats_card(rows: list[tuple[str, int | None, str]], description: str, mark: str) -> bytes:
     width, height = PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT
+    theme = THEME
     body = [_text(CARD_PAD, 40, "Stats", 22, theme["accent_ink"]), mark]
     for i, (icon, (label, number, _)) in enumerate(zip(("star", "commit", "pull", "issue", "repo"), rows)):
         y = 74+ROW_GAP*i
@@ -543,26 +561,36 @@ def _stats_card(rows: list[tuple[str, int | None, str]], description: str, theme
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
             _text(160, y, value, size, theme["muted"]),
         ])
-    return _card(width, height, theme, "GitHub Stats", description, body)
+    return _card(width, height, "GitHub Stats", description, body)
 
 
 def _language_card(
-    languages: list[tuple[str, int]], covered: int, total_projects: int, theme: dict, colors: dict[str, str],
+    languages: list[tuple[str, int]], covered: int, total_projects: int, colors: dict[str, str],
 ) -> bytes:
-    width, height = PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT
     heading = "Top Languages"
     total_bytes = sum(amount for _, amount in languages)
-    body = [_text(CARD_PAD, 40, heading, 22, theme["accent_ink"])]
-
+    body = [_text(CARD_PAD, 40, heading, 22, THEME["accent_ink"])]
     if not total_bytes:
-        body.append(_text(40, 70, "No language data in this snapshot.", 14, theme["muted"]))
-        return _card(width, height, theme, heading, "No language data in this snapshot.", body)
+        description = "No language data in this snapshot."
+        body.append(_text(40, 70, description, 14, THEME["muted"]))
+    else:
+        body.append(_themed(*(
+            _language_chart(languages, total_bytes, PALETTES[scheme], colors)
+            for scheme in ("light", "dark")
+        )))
+        scope = f"Source bytes in {covered} of {total_projects} featured public repositories with data"
+        description = scope + ". " + "; ".join(
+            f"{name}: {amount/total_bytes:.1%} ({amount:,} bytes)" for name, amount in languages
+        )
+    return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
+
+def _language_chart(languages, total_bytes, theme, colors):
+    body = []
     center_x, center_y = PAIR_GRAPHIC_CENTER
     outer, inner = PAIR_GRAPHIC_SIZE//2, 26
     label_x = 57
     angle = -tau/4
-    description = []
 
     def point(radius: int, theta: float) -> str:
         return f"{center_x+radius*cos(theta):.4f} {center_y+radius*sin(theta):.4f}"
@@ -595,35 +623,13 @@ def _language_card(
             f'<rect x="40" y="{y-12:g}" width="14" height="14" fill="{swatch}"{outline}/>',
             _text(label_x, y, f"{_short(name, name_width, 14)} {percent}", 14, theme["muted"]),
         ])
-        description.append(f"{name}: {percent} ({amount:,} bytes)")
-    scope = f"Source bytes in {covered} of {total_projects} featured public repositories with data"
-    return _card(width, height, theme, heading, scope + ". " + "; ".join(description), body)
+    return "".join(body)
 
 
-def _picture(stem: str, alt: str, width: int, *, compact: bool = False, motion: bool = False) -> str:
-    pieces = ["<picture>"]
-    if motion:
-        # Preferences on the containing page do not always propagate into an SVG image.
-        still = f"{stem}-still"
-        pieces.extend([
-            '<source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" '
-            f'srcset="{OUT}/{still}-dark.svg">',
-            f'<source media="(prefers-reduced-motion: reduce)" srcset="{OUT}/{still}-light.svg">',
-            '<source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" '
-            f'srcset="{OUT}/{stem}-dark.svg">',
-            f'<source media="(prefers-reduced-motion: no-preference)" srcset="{OUT}/{stem}-light.svg">',
-        ])
-        stem = still
-    if compact:
-        # GitHub replaces the whole media condition on themed sources in manual color modes.
-        pieces.append(f'<source media="(max-width: 700px)" srcset="{OUT}/{stem}-compact-light.svg">')
-    dimensions = "" if compact else f' width="{width}"'
-    pieces.extend([
-        f'<source media="(prefers-color-scheme: dark)" srcset="{OUT}/{stem}-dark.svg">',
-        f'<img src="{OUT}/{stem}-light.svg"{dimensions} alt="{escape(alt)}">',
-        "</picture>",
-    ])
-    return "".join(pieces)
+def _picture(stem: str, alt: str, width: int | None = None, *, source: str = "") -> str:
+    dimensions = f' width="{width}"' if width else ""
+    image = f'<img src="{OUT}/{stem}.svg"{dimensions} alt="{escape(alt)}">'
+    return f"<picture>{source}{image}</picture>" if source else image
 
 
 def _centered_row(items: list[str]) -> str:
@@ -721,19 +727,19 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if project["thumbnail"]:
             metadata += " " + project["thumbnail"][1]
         motion = not project["archived"]
-        for name, palette in PALETTES.items():
-            files[f"{OUT}/{stem}-{name}.svg"] = _project_card(project, palette, colors, metadata, motion=motion)
-            if motion:
-                files[f"{OUT}/{stem}-still-{name}.svg"] = _project_card(project, palette, colors, metadata, motion=False)
-        tiles.append(f'<a href="{escape(project["repo"])}">{_picture(stem, metadata, PROJECT_DISPLAY_WIDTH, motion=motion)}</a>')
+        files[f"{OUT}/{stem}.svg"] = _project_card(project, colors, metadata, motion=motion)
+        source = ""
+        if motion:
+            files[f"{OUT}/{stem}-still.svg"] = _project_card(project, colors, metadata, motion=False)
+            source = f'<source media="(prefers-reduced-motion: reduce)" srcset="{OUT}/{stem}-still.svg">'
+        image = _picture(stem, metadata, PROJECT_DISPLAY_WIDTH, source=source)
+        tiles.append(f'<a href="{escape(project["repo"])}">{image}</a>')
 
-    files[f"{OUT}/activity-compact-light.svg"] = _profile_card(
-        account, profile, months, profile_alt, PALETTES["light"], compact=True,
-    )
-    for name, palette in PALETTES.items():
-        files[f"{OUT}/activity-{name}.svg"] = _profile_card(account, profile, months, profile_alt, palette, compact=False)
-        files[f"{OUT}/stats-{name}.svg"] = _stats_card(stats, stats_alt, palette, _mark(root, name))
-        files[f"{OUT}/languages-{name}.svg"] = _language_card(languages, covered, len(projects), palette, colors)
+    for stem, compact in (("activity", False), ("activity-compact", True)):
+        files[f"{OUT}/{stem}.svg"] = _profile_card(account, profile, months, profile_alt, compact=compact)
+    mark = _themed(_mark(root, "light"), _mark(root, "dark"))
+    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, mark)
+    files[f"{OUT}/languages.svg"] = _language_card(languages, covered, len(projects), colors)
 
     language_total = sum(n for _, n in languages)
     languages_alt = (
@@ -742,9 +748,10 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if language_total else "No language data in the featured public repository snapshot."
     )
     stats_html = f'<a href="{GITHUB}/{account}">{_picture("stats", stats_alt, PAIR_CARD_WIDTH)}</a>'
+    activity_source = f'<source media="(max-width: 700px)" srcset="{OUT}/activity-compact.svg">'
     readme.extend([
         "## <sub>Activity</sub>",
-        _centered_row([_picture("activity", profile_alt, PROFILE_WIDTH, compact=True)]),
+        _centered_row([_picture("activity", profile_alt, source=activity_source)]),
         _centered_row([stats_html, _picture("languages", languages_alt, PAIR_CARD_WIDTH)]),
     ])
     if tiles:

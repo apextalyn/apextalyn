@@ -42,8 +42,9 @@ The repo's public topics provide the badges. If configuration selects topics,
 only matching public topics are shown; otherwise the card picks from verified
 topics up to its layout limit. The card footer shows the primary language by
 source bytes. The ACTIVE ribbon repeats every 4.95 seconds. The system's
-reduced-motion preference selects a still version, as does a browser without
-motion support. Archived projects and local PNG previews are still.
+reduced-motion preference selects a still version. Archived projects and local
+PNG previews are still. The SVGs use the page's color scheme, and the compact
+Activity layout is selected independently based on viewport width.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
@@ -81,8 +82,9 @@ GitHub profile. Once published and enabled on the public profile's default
 branch, the workflow is scheduled daily at 00:00 Moscow time (21:00 UTC on the
 previous day), and can still be started manually.
 [GitHub can delay top-of-hour runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-The workflow uses its default GitHub token. It needs an owner-authored commit
-and Actions write permission, not a personal access token.
+The workflow uses its default GitHub token with job-level `contents: write`.
+Both commit identities are set to `github-actions[bot]` so refresh commits are
+attributed to the bot.
 
 The unchanged [Aether Architect source PNG](assets/source/aether-architect.png)
 is a [public screenshot from the project](https://github.com/apextalyn/aether-architect/blob/f6599a6535974e7c5fdd8edfa2ccd8b102ac0694/assets/screenshots/factory.png).

@@ -92,7 +92,7 @@ jobs:
           paths = []
           for entry in status.rstrip(b"\0").split(b"\0") if status else ():
               state, path = entry[:3], entry[3:].decode("utf-8")
-              generated_svg = re.fullmatch(r"assets/generated/(?:activity(?:-compact)?|stats|languages|project-[1-9][0-9]*-[a-z0-9_.-]+)-(?:dark|light)\.svg", path)
+              generated_svg = re.fullmatch(r"assets/generated/(?:activity(?:-compact)?|stats|languages|project-[1-9][0-9]*-[a-z0-9_.-]+)(?:-(?:dark|light))?\.svg", path)
               if not generated_svg and path not in {"README.md", "data/public.json"}:
                   raise SystemExit("The refresh changed a path outside the generated outputs.")
               if state not in (b" M ", b"?? ", b" D ") or (state == b" D " and not generated_svg):
@@ -113,27 +113,15 @@ jobs:
               print("Public profile outputs are already up to date.")
               raise SystemExit(0)
 
-          # The owner must make the first commit before enabling this workflow.
-          # Reuse only identities associated with the owner on the checked-out commit.
-          head = git("rev-parse", "--verify", "HEAD").decode("ascii").strip()
-          if not re.fullmatch(r"[0-9a-f]{40}", head) or not token:
-              raise SystemExit("Cannot verify the checked-out commit or the workflow token.")
-          record = public_json(f"/repos/{repo}/commits/{head}?per_page=1")
-          if not isinstance(record, dict) or record.get("sha") != head:
-              raise SystemExit("GitHub did not confirm the checked-out commit.")
-          commit = record.get("commit")
-          identities = {}
-          owner = repo.split("/")[0]
-          for role in ("author", "committer"):
-              account = record.get(role)
-              person = commit.get(role) if isinstance(commit, dict) else None
-              if not isinstance(account, dict) or account.get("login") != owner or not isinstance(person, dict):
-                  raise SystemExit("An owner-authored and owner-committed HEAD is required for profile updates.")
-              for field in ("name", "email"):
-                  value = person.get(field)
-                  if not isinstance(value, str) or not value.strip() or not value.isprintable():
-                      raise SystemExit("GitHub did not provide a valid owner Git identity.")
-                  identities[f"GIT_{role.upper()}_{field.upper()}"] = value
+          if not token:
+              raise SystemExit("The workflow token is missing.")
+          bot_name = "github-actions[bot]"
+          bot_email = "41898282+github-actions[bot]@users.noreply.github.com"
+          identities = {
+              f"GIT_{role}_{field}": value
+              for role in ("AUTHOR", "COMMITTER")
+              for field, value in (("NAME", bot_name), ("EMAIL", bot_email))
+          }
 
           git("add", "--all", "--", *paths)
           staged = set(git("diff", "--cached", "--no-renames", "--name-only", "-z").rstrip(b"\0").split(b"\0"))

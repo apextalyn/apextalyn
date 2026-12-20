@@ -59,12 +59,6 @@ def html_markdown(env):
 
 
 def render_html(markdown, theme):
-    # Select the same picture sources a browser in the requested color scheme would.
-    content = re.sub(
-        r"\(prefers-color-scheme:\s*(dark|light)\)",
-        lambda match: "(min-width: 0px)" if match[1] == theme else "(min-width: 100000px)",
-        markdown,
-    )
     base = html.escape(ROOT.as_uri() + "/", quote=True)
     return f"""<!doctype html>
 <html lang="en" data-theme="{theme}">
@@ -74,7 +68,7 @@ def render_html(markdown, theme):
 <base href="{base}">
 <title>apextalyn profile preview ({theme})</title>
 <style>{CSS}</style>
-<main id="profile"><nav>apextalyn / README.md</nav><article>{content}</article></main>
+<main id="profile"><nav>apextalyn / README.md</nav><article>{markdown}</article></main>
 <script>
 Promise.all([...document.images].map(img => img.decode().then(() => true, () => false))).then(ok => {{
   const p = document.getElementById('profile');

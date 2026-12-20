@@ -206,7 +206,7 @@ class Profile(unittest.TestCase):
                                  issues=None, contributed_to=2)
         baseline = refresh.outputs(self.config, self.snapshot)
         changed = refresh.outputs(self.config, snapshot)
-        stats_files = {f"assets/generated/stats-{theme}.svg" for theme in ("light", "dark")}
+        stats_files = {"assets/generated/stats.svg"}
         self.assertEqual(changed.keys(), baseline.keys())
         for path, contents in baseline.items():
             if path not in stats_files | {"README.md"}:
@@ -235,9 +235,9 @@ class Profile(unittest.TestCase):
         snapshot["contributions"] = {"start": first.isoformat(), "end": as_of.isoformat(), "days": days}
         snapshot["activity"]["end"] = as_of.isoformat()
         out = refresh.outputs(self.config, snapshot)
-        self.assertEqual(out["assets/generated/stats-dark.svg"],
-                         refresh.outputs(self.config, self.snapshot)["assets/generated/stats-dark.svg"])
-        activity = ET.fromstring(out["assets/generated/activity-dark.svg"])
+        self.assertEqual(out["assets/generated/stats.svg"],
+                         refresh.outputs(self.config, self.snapshot)["assets/generated/stats.svg"])
+        activity = ET.fromstring(out["assets/generated/activity.svg"])
         ns = "{http://www.w3.org/2000/svg}"
         description = activity.find(ns + "desc").text
         self.assertIn("5 contributions in 2027", description)
@@ -257,7 +257,7 @@ class Profile(unittest.TestCase):
     def test_calendar_month_ticks_are_centered_and_even_in_both_sizes(self):
         files = refresh.outputs(self.config, self.snapshot)
         ns = "{http://www.w3.org/2000/svg}"
-        for name in ("activity-light", "activity-dark", "activity-compact-light"):
+        for name in ("activity", "activity-compact"):
             svg = ET.fromstring(files[f"assets/generated/{name}.svg"])
             if self.snapshot["contributions"] is None:
                 self.assertFalse(svg.findall(f'.//{ns}text[@class="month-label"]'))
@@ -274,26 +274,28 @@ class Profile(unittest.TestCase):
                 self.assertTrue(tick.get("d").startswith(f'M{label.get("x")} '))
                 self.assertAlmostEqual(coords[i], coords[0]+i*step, delta=.01)
 
-    def test_activity_uses_one_viewport_rule_before_wide_theme_sources(self):
+    def test_activity_selects_size_independently_of_theme(self):
         files = refresh.outputs(self.config, self.snapshot)
         readme = files["README.md"].decode("utf-8")
         folder = refresh.CARD_DIR
-        compact = f"{folder}/activity-compact-light.svg"
+        compact = f"{folder}/activity-compact.svg"
         self.assertIn(
             f'<picture><source media="(max-width: 700px)" srcset="{compact}">'
-            f'<source media="(prefers-color-scheme: dark)" srcset="{folder}/activity-dark.svg">'
-            f'<img src="{folder}/activity-light.svg" alt=',
+            f'<img src="{folder}/activity.svg" alt=',
             readme,
         )
         self.assertNotIn(f"{folder}/activity-compact-dark.svg", files)
         self.assertNotIn("contributing-ov-file", readme)
+        self.assertNotIn("prefers-color-scheme", readme)
         ns = "{http://www.w3.org/2000/svg}"
-        svg = ET.fromstring(files[compact])
-        css = svg.find(f".//{ns}style").text
-        self.assertIn("@media (prefers-color-scheme: dark)", css)
-        self.assertIn(f"--activity-paper:{render.PALETTES['dark']['paper']};", css)
-        self.assertEqual(svg.find(f"{ns}rect").get("fill"),
-                         f"var(--activity-paper,{render.PALETTES['light']['paper']})")
+        for path, data in files.items():
+            if path.endswith(".svg"):
+                with self.subTest(path=path):
+                    svg = ET.fromstring(data)
+                    css = svg.find(f"{ns}style").text
+                    self.assertIn("@media (prefers-color-scheme: dark)", css)
+                    self.assertIn(f"--paper:{render.PALETTES['dark']['paper']};", css)
+                    self.assertEqual(svg.find(f"{ns}rect").get("fill"), render.THEME["paper"])
 
     def test_all_language_marks_use_one_github_linguist_palette(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
@@ -304,7 +306,7 @@ class Profile(unittest.TestCase):
         out = refresh.outputs(config, snapshot)
         ns = "{http://www.w3.org/2000/svg}"
         for theme, neutral in (("dark", "#A9B2BD"), ("light", "#574943")):
-            svg = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            svg = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
             sectors = svg.findall(f'.//{ns}path[@class="language-share"]')
             swatches = svg.findall(f'.//{ns}rect[@x="40"]')
             palette = render.PALETTES[theme]
@@ -323,7 +325,7 @@ class Profile(unittest.TestCase):
                     self.assertIsNone(element.get("stroke"))
             for variant in ("", "-still"):
                 stem = f"project-1-{repo.split('/')[1].lower()}{variant}"
-                project = ET.fromstring(out[f"assets/generated/{stem}-{theme}.svg"])
+                project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
                 dot = project.find(f'.//{ns}circle[@cx="26"]')
                 self.assertEqual(dot.get("fill"), "#DEA584")
                 self.assertIsNone(dot.get("stroke"))
@@ -331,9 +333,9 @@ class Profile(unittest.TestCase):
         out = refresh.outputs(config, snapshot)
         for theme in ("light", "dark"):
             stem = f"project-1-{repo.split('/')[1].lower()}"
-            project = ET.fromstring(out[f"assets/generated/{stem}-{theme}.svg"])
-            dot = project.find(f'.//{ns}circle[@cx="26"]')
-            legend = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
+            dot = project.find(f'.//{ns}g[@class="{theme}-palette"]/{ns}circle[@cx="26"]')
+            legend = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
             self.assertEqual(dot.get("fill"), legend.find(f'.//{ns}rect[@x="40"]').get("fill"))
             self.assertIsNone(dot.get("stroke"))
 
@@ -344,12 +346,12 @@ class Profile(unittest.TestCase):
         out = refresh.outputs(config, snapshot)
         ns = "{http://www.w3.org/2000/svg}"
         for theme, mark_color in (("dark", "white"), ("light", "black")):
-            stats = ET.fromstring(out[f"assets/generated/stats-{theme}.svg"])
+            stats = ET.fromstring(out["assets/generated/stats.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
             mark = stats.find(f'.//{ns}svg[@viewBox="0 0 98 96"]')
             source = ET.parse(refresh.ROOT / f"assets/source/github-mark-{theme}.svg").getroot()
             self.assertEqual(mark.find(ns+"path").get("d"), source.find(".//"+ns+"path").get("d"))
             self.assertEqual(mark.find(ns+"path").get("fill"), mark_color)
-            chart = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            chart = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
             ring = chart.find(f'.//{ns}circle[@class="language-share"]')
             width = float(mark.get("width"))
             height = float(mark.get("height"))
@@ -380,42 +382,40 @@ class Profile(unittest.TestCase):
         source["tags"] = ["factorio", "unverified-fixture-topic"]
         prefix = "assets/generated/project-1-" + repo.split("/")[1].lower()
         outputs = refresh.outputs(config, snapshot)
-        for theme in ("light", "dark"):
-            moving = outputs[f"{prefix}-{theme}.svg"]
-            still = outputs[f"{prefix}-still-{theme}.svg"]
-            self.assertIn(b'translateX(-99.00px)', moving)
-            self.assertIn(b'4.95s linear infinite', moving)
-            self.assertIn(b'prefers-reduced-motion: reduce', moving)
-            style_lines = [line for line in moving.splitlines(keepends=True) if line.startswith(b"<style>")]
-            self.assertEqual(len(style_lines), 1)
-            self.assertEqual(moving.replace(style_lines[0], b"", 1), still)
-            self.assertIn(b'class="repo-metric-download"', still)
-            self.assertIn(b'published release assets: 0</title>', still)
-            labels = ET.fromstring(still).iter("{http://www.w3.org/2000/svg}text")
-            self.assertFalse(any("YTD" in label.text or "UTC" in label.text for label in labels if label.text))
-            self.assertIn(b'>factorio</text>', still)
-            self.assertNotIn(b'unverified-fixture-topic', still)
+        moving = outputs[f"{prefix}.svg"]
+        still = outputs[f"{prefix}-still.svg"]
+        self.assertIn(b'translateX(-99.00px)', moving)
+        self.assertIn(b'4.95s linear infinite', moving)
+        self.assertIn(b'prefers-reduced-motion: reduce', moving)
+        animation = next(line for line in moving.splitlines(keepends=True) if b'@keyframes' in line)
+        self.assertEqual(moving.replace(animation, b"", 1), still)
+        self.assertIn(b'class="repo-metric-download"', still)
+        self.assertIn(b'published release assets: 0</title>', still)
+        labels = ET.fromstring(still).iter("{http://www.w3.org/2000/svg}text")
+        self.assertFalse(any("YTD" in label.text or "UTC" in label.text for label in labels if label.text))
+        self.assertIn(b'>factorio</text>', still)
+        self.assertNotIn(b'unverified-fixture-topic', still)
         readme = outputs["README.md"]
-        self.assertIn(f'<source media="(prefers-reduced-motion: reduce)" srcset="{prefix}-still-light.svg">'.encode(), readme)
-        self.assertIn(f'<img src="{prefix}-still-light.svg" width="414"'.encode(), readme)
+        self.assertIn(f'<source media="(prefers-reduced-motion: reduce)" srcset="{prefix}-still.svg">'.encode(), readme)
+        self.assertIn(f'<img src="{prefix}.svg" width="414"'.encode(), readme)
         snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
         archived = refresh.outputs(config, snapshot)
-        self.assertNotIn(f"{prefix}-still-dark.svg", archived)
-        self.assertNotIn(b'<style>', archived[f"{prefix}-dark.svg"])
-        self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}-dark.svg"])
-        self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}-dark.svg"])
+        self.assertNotIn(f"{prefix}-still.svg", archived)
+        self.assertNotIn(b'@keyframes', archived[f"{prefix}.svg"])
+        self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}.svg"])
+        self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}.svg"])
 
     def test_native_card_aspects_and_thumbnail_boundary(self):
         files = refresh.outputs(self.config, self.snapshot)
         ns = "{http://www.w3.org/2000/svg}"
         root = refresh.CARD_DIR
-        projects = [name for name in files if name.startswith(f"{root}/project-") and name.endswith("-dark.svg")]
+        projects = [name for name in files if name.startswith(f"{root}/project-")]
         self.assertTrue(projects)
         for name, dimensions in [(n, ("420", "200")) for n in projects] + [
-            (f"{root}/activity-dark.svg", ("700", "200")),
-            (f"{root}/activity-compact-light.svg", ("348", "234")),
-            (f"{root}/stats-dark.svg", ("348", "200")),
-            (f"{root}/languages-dark.svg", ("348", "200")),
+            (f"{root}/activity.svg", ("700", "200")),
+            (f"{root}/activity-compact.svg", ("348", "234")),
+            (f"{root}/stats.svg", ("348", "200")),
+            (f"{root}/languages.svg", ("348", "200")),
         ]:
             with self.subTest(path=name):
                 svg = ET.fromstring(files[name])
@@ -442,9 +442,8 @@ class Profile(unittest.TestCase):
         readme = output["README.md"]
         self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
         self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
-        markers = (b"## <sub>Activity</sub>", b"activity-light.svg", b"stats-light.svg",
-                   b"languages-light.svg", b"## <sub>Projects</sub>", b"project-1-")
+        markers = (b"## <sub>Activity</sub>", b"activity.svg", b"stats.svg",
+                   b"languages.svg", b"## <sub>Projects</sub>", b"project-1-")
         offsets = [readme.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(set(offsets)))
-        for theme in ("light", "dark"):
-            self.assertTrue(any("project-layout-fixture" in p and p.endswith(f"-{theme}.svg") for p in output))
+        self.assertIn("assets/generated/project-2-project-layout-fixture.svg", output)
