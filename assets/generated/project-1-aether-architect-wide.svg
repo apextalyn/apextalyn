@@ -10,6 +10,8 @@
 <rect x="0" y="0" width="700" height="24" rx="0" fill="var(--chip,#F6E5DD)"/>
 <style>@keyframes status-travel{to{transform:translateX(-112px)}}.status-labels{animation:status-travel 7s linear infinite}@media (prefers-reduced-motion: reduce){.status-labels{animation:none}}</style>
 <g clip-path="url(#status-stripe)" aria-hidden="true">
+<style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style><defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="0" x2="224" y1="0" y2="0" gradientTransform="translate(-224 0)"><stop offset="0" stop-color="#FFF2DC" stop-opacity="0"/><stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/><stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-224 0;-224 0;700 0;700 0" keyTimes="0;0.12;0.54;1" begin="1s" dur="12s" repeatCount="indefinite"/></linearGradient></defs>
+<rect class="sheen" display="none" width="700" height="24" fill="url(#sheen)" opacity="0.16"/>
 <g class="status-labels" text-anchor="middle">
 <text x="28" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
 <circle cx="84" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>

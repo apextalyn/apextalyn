@@ -218,6 +218,22 @@ def _icon(name: str, x: float, y: float, color: str, size: int = 14) -> str:
             'stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
 
+def _sheen(left: float, right: float, width: float, duration: int, *, delay: int = 0) -> str:
+    start = left-width
+    return (
+        '<style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style>'
+        '<defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" '
+        f'x1="0" x2="{width:g}" y1="0" y2="0" gradientTransform="translate({start:g} 0)">'
+        '<stop offset="0" stop-color="#FFF2DC" stop-opacity="0"/>'
+        '<stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/>'
+        '<stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/>'
+        '<animateTransform attributeName="gradientTransform" type="translate" '
+        f'values="{start:g} 0;{start:g} 0;{right:g} 0;{right:g} 0" '
+        f'keyTimes="0;0.12;0.54;1" begin="{delay}s" dur="{duration}s" repeatCount="indefinite"/>'
+        '</linearGradient></defs>'
+    )
+
+
 def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]:
     label = "Archived" if archived else "Active"
     band, ink = (theme["track"], theme["muted"]) if archived else (theme["chip"], theme["accent_ink"])
@@ -231,10 +247,14 @@ def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]
             "@media (prefers-reduced-motion: reduce){.status-labels{animation:none}}"
             "</style>"
         )
-    items.extend([
-        '<g clip-path="url(#status-stripe)" aria-hidden="true">',
-        '<g class="status-labels" text-anchor="middle">',
-    ])
+    items.append('<g clip-path="url(#status-stripe)" aria-hidden="true">')
+    if motion and not archived:
+        items.extend([
+            _sheen(0, width, width*0.32, 12, delay=1),
+            f'<rect class="sheen" display="none" width="{width}" height="{STATUS_HEIGHT}" '
+            'fill="url(#sheen)" opacity="0.16"/>',
+        ])
+    items.append('<g class="status-labels" text-anchor="middle">')
     # Render one extra repeat beyond the visible right edge for the animation.
     for x in range(0, width+step, step):
         items.append(_text(x+step/4, 16, label, 12, ink, bold=True))
@@ -561,7 +581,17 @@ def _stats_value(value: int | None) -> str:
     return "Unavailable" if value is None else f"{value:,}"
 
 
-def _donut(slices: list[tuple[int, str]]) -> list[str]:
+def _share_bar(x: int, y: float, share: float, color: str) -> str:
+    width = 142
+    return (
+        '<g aria-hidden="true">'
+        + _rect(x, y, width, 2.5, THEME["track"], 1.25)
+        + (_rect(x, y, width*share, 2.5, color, 1.25) if share else "")
+        + '</g>'
+    )
+
+
+def _donut(slices: list[tuple[int, str]], *, motion: bool, delay: int) -> list[str]:
     slices = [(value, color) for value, color in slices if value > 0]
     cx, cy = DONUT_CENTER
     outer, inner = DONUT_OUTER, DONUT_INNER
@@ -588,15 +618,24 @@ def _donut(slices: list[tuple[int, str]]) -> list[str]:
                         f'stroke-width="{stroke:.3f}" stroke-linejoin="round"/>')
             angle = end
     body.append('</g>')
+    if motion and slices:
+        body.extend([
+            _sheen(cx-outer, cx+outer, outer, 9, delay=delay),
+            f'<circle class="sheen" display="none" aria-hidden="true" cx="{cx}" cy="{cy}" r="{radius:g}" '
+            f'fill="none" stroke="url(#sheen)" stroke-width="{outer-inner}" opacity="0.24"/>',
+            f'<circle class="sheen" display="none" aria-hidden="true" cx="{cx}" cy="{cy}" r="{outer-1.6:g}" '
+            'fill="none" stroke="url(#sheen)" stroke-width="1.3" opacity="0.52"/>',
+        ])
     return body
 
 
 def _stats_card(
-    rows: list[tuple[str, int | None, str]], description: str, slices: list[tuple[int, str]],
+    rows: list[tuple[str, int | None, str]], description: str, slices: list[tuple[int, str]], *, motion: bool,
 ) -> bytes:
     theme = THEME
     heading = "GitHub Stats"
     body = [_text(CARD_PAD, 40, heading, 22, theme["accent_ink"])]
+    total = sum(value for value, _ in slices)
     for i, ((icon, color), (label, number, _)) in enumerate(zip(STATS_COLORS.items(), rows)):
         y = 74+ROW_GAP*i
         size = 11 if number is None else 14
@@ -608,12 +647,14 @@ def _stats_card(
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
             _text(160, y, value, size, theme["muted"]),
         ])
-    body.extend(_donut(slices))
+        if total and number is not None:
+            body.append(_share_bar(CARD_PAD+21, y+5, number/total, color))
+    body.extend(_donut(slices, motion=motion, delay=0))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
 def _language_card(
-    languages: list[tuple[str, int]], scope: str, colors: dict[str, str],
+    languages: list[tuple[str, int]], scope: str, colors: dict[str, str], *, motion: bool,
 ) -> bytes:
     heading = "Top Languages"
     total_bytes = sum(amount for _, amount in languages)
@@ -629,12 +670,13 @@ def _language_card(
                 f'<circle cx="{CARD_PAD+8}" cy="{y-5:g}" r="4" fill="{colors[name]}"/>',
                 _text(label_x, y, _short(name, 150-label_x, 14), 14, THEME["muted"]),
                 _text(160, y, f"{amount/total_bytes:.1%}", 14, THEME["muted"]),
+                _share_bar(label_x, y+5, amount/total_bytes, colors[name]),
             ])
         description = f"Language share by source bytes {scope}. " + "; ".join(
             f"{name}: {amount/total_bytes:.1%} ({amount:,} bytes)" for name, amount in languages
         )
     slices = [(amount, colors[name]) for name, amount in languages]
-    body.extend(_donut(slices))
+    body.extend(_donut(slices, motion=motion, delay=2))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
@@ -778,8 +820,9 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             files[f"{OUT}/{stem}{suffix}.svg"] = _profile_card(
                 account, profile, months, profile_alt, compact=compact, motion=motion,
             )
-    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, stats_slices)
-    files[f"{OUT}/languages.svg"] = _language_card(languages, scope, colors)
+    for suffix, motion in (("", True), ("-still", False)):
+        files[f"{OUT}/stats{suffix}.svg"] = _stats_card(stats, stats_alt, stats_slices, motion=motion)
+        files[f"{OUT}/languages{suffix}.svg"] = _language_card(languages, scope, colors, motion=motion)
 
     language_total = sum(n for _, n in languages)
     languages_alt = (
@@ -787,8 +830,12 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         + ", ".join(f"{name} {n/language_total:.1%}" for name, n in languages)
         if language_total else "No language data in the public repository snapshot."
     )
-    stats_html = f'<a href="{GITHUB}/{account}">{_picture("stats", stats_alt, PAIR_CARD_WIDTH)}</a>'
     reduced = "(prefers-reduced-motion: reduce)"
+    stats_picture = _picture("stats", stats_alt, PAIR_CARD_WIDTH,
+                             source=f'<source media="{reduced}" srcset="{OUT}/stats-still.svg">')
+    language_picture = _picture("languages", languages_alt, PAIR_CARD_WIDTH,
+                                source=f'<source media="{reduced}" srcset="{OUT}/languages-still.svg">')
+    stats_html = f'<a href="{GITHUB}/{account}">{stats_picture}</a>'
     activity_source = (
         f'<source media="{COMPACT_MEDIA} and {reduced}" srcset="{OUT}/activity-compact-still.svg">'
         f'<source media="{COMPACT_MEDIA}" srcset="{OUT}/activity-compact.svg">'
@@ -806,7 +853,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         "## Activity",
         _centered_row([_picture("activity", profile_alt, source=activity_source)]),
         "## Stats",
-        _centered_row([stats_html, _picture("languages", languages_alt, PAIR_CARD_WIDTH)]),
+        _centered_row([stats_html, language_picture]),
     ])
     files["README.md"] = ("\n\n".join(readme) + "\n").encode("utf-8")
     return files

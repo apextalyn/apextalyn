@@ -72,11 +72,11 @@ The repo's public topics provide the badges. If configuration selects topics,
 only matching public topics are shown; otherwise the card picks from verified
 topics up to its layout limit. The card footer shows the primary language by
 source bytes and the latest verified release when available. The Active ribbon
-repeats every seven seconds. The system's
-reduced-motion preference selects a still version. Archived projects and local
-PNG previews are still. The SVGs use the page's color scheme, and the compact
-Activity layout is selected independently based on viewport width. A highlight
-sweeps over the Activity curve only when the viewer allows motion.
+repeats every seven seconds. The system's reduced-motion preference selects
+still versions. Archived projects and local PNG previews are still. The SVGs
+use the page's color scheme, and the compact Activity layout is selected
+independently based on viewport width. Highlights sweep over the active project
+ribbon, the Activity curve and both donut charts only when the viewer allows motion.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
@@ -117,6 +117,6 @@ Top Languages shows the current source-byte split across all owned public
 repositories, including repositories outside the Projects section. It uses
 [GitHub's language counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages).
 The statistics chart uses a copper-led palette, and the language chart uses
-a rose-led palette. The language legend and the project language markers
-share the same colors in each theme. The grouped Other segment uses a
-neutral color.
+a rose-led palette. Inline bars show the same shares as the donut charts.
+The language legend and the project language markers share the same colors
+in each theme. The grouped Other segment uses a neutral color.

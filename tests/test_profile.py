@@ -279,7 +279,7 @@ class Profile(unittest.TestCase):
                                  issues=None, contributed_to=2)
         baseline = refresh.outputs(self.config, self.snapshot)
         changed = refresh.outputs(self.config, snapshot)
-        stats_files = {"assets/generated/stats.svg"}
+        stats_files = {f"assets/generated/stats{suffix}.svg" for suffix in ("", "-still")}
         self.assertEqual(changed.keys(), baseline.keys())
         for path, contents in baseline.items():
             if path not in stats_files | {"README.md"}:
@@ -444,6 +444,11 @@ class Profile(unittest.TestCase):
         self.assertEqual(right_ring.get("stroke"), render.THEME["rose"])
         self.assertIsNone(stats.find(ns+"text"))
         self.assertIsNone(languages.find(ns+"text"))
+        for stem in ("stats", "languages"):
+            self.assertIn(b"<animateTransform", out[f"assets/generated/{stem}.svg"])
+            self.assertNotIn(b"<animateTransform", out[f"assets/generated/{stem}-still.svg"])
+            self.assertIn(f'media="(prefers-reduced-motion: reduce)" srcset="assets/generated/{stem}-still.svg"'.encode(),
+                          out["README.md"])
 
         snapshot["stats"].update(stars=4, prs=3, issues=2, contributed_to=1)
         out = refresh.outputs(self.config, snapshot)
@@ -478,8 +483,10 @@ class Profile(unittest.TestCase):
         self.assertIn(b'7s linear infinite', moving)
         self.assertRegex(moving, rb'<text [^>]+font-size="12"[^>]*>Active</text>')
         self.assertIn(b'prefers-reduced-motion: reduce', moving)
-        animation = next(line for line in moving.splitlines(keepends=True) if b'@keyframes' in line)
-        self.assertEqual(moving.replace(animation, b"", 1), still)
+        self.assertIn(b'<animateTransform', moving)
+        motion_markup = (b'@keyframes', b'<animateTransform', b'class="sheen"')
+        self.assertEqual(b"".join(line for line in moving.splitlines(keepends=True)
+                                  if not any(marker in line for marker in motion_markup)), still)
         self.assertIn(b'class="repo-metric-download"', still)
         self.assertIn(b'published release assets: 0</title>', still)
         labels = ET.fromstring(still).iter("{http://www.w3.org/2000/svg}text")
@@ -497,6 +504,7 @@ class Profile(unittest.TestCase):
         archived = refresh.outputs(config, snapshot)
         self.assertNotIn(f"{prefix}-still.svg", archived)
         self.assertNotIn(b'@keyframes', archived[f"{prefix}.svg"])
+        self.assertNotIn(b'<animateTransform', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}.svg"])
 
