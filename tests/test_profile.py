@@ -324,7 +324,7 @@ class Profile(unittest.TestCase):
                 if element.get("fill") == lua:
                     self.assertIsNone(element.get("stroke"))
             for variant in ("", "-still"):
-                stem = f"project-1-{repo.split('/')[1].lower()}{variant}"
+                stem = f"project-1-{repo.split('/')[1].lower()}-compact{variant}"
                 project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
                 dot = project.find(f'.//{ns}circle[@cx="26"]')
                 self.assertEqual(dot.get("fill"), "#DEA584")
@@ -332,7 +332,7 @@ class Profile(unittest.TestCase):
         snapshot["projects"][repo]["languages"] = {"Lua": 100}
         out = refresh.outputs(config, snapshot)
         for theme in ("light", "dark"):
-            stem = f"project-1-{repo.split('/')[1].lower()}"
+            stem = f"project-1-{repo.split('/')[1].lower()}-compact"
             project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
             dot = project.find(f'.//{ns}g[@class="{theme}-palette"]/{ns}circle[@cx="26"]')
             legend = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
@@ -380,7 +380,8 @@ class Profile(unittest.TestCase):
         repo = source["repo"]
         snapshot["projects"][repo].update(topics=["factorio"], downloads=0, archived=False)
         source["tags"] = ["factorio", "unverified-fixture-topic"]
-        prefix = "assets/generated/project-1-" + repo.split("/")[1].lower()
+        stem = "assets/generated/project-1-" + repo.split("/")[1].lower()
+        prefix = f"{stem}-wide"
         outputs = refresh.outputs(config, snapshot)
         moving = outputs[f"{prefix}.svg"]
         still = outputs[f"{prefix}-still.svg"]
@@ -397,7 +398,11 @@ class Profile(unittest.TestCase):
         self.assertNotIn(b'unverified-fixture-topic', still)
         readme = outputs["README.md"]
         self.assertIn(f'<source media="(prefers-reduced-motion: reduce)" srcset="{prefix}-still.svg">'.encode(), readme)
-        self.assertIn(f'<img src="{prefix}.svg" width="414"'.encode(), readme)
+        self.assertIn(f'<img src="{prefix}.svg"'.encode(), readme)
+        compact_still = f'media="(max-width: 700px) and (prefers-reduced-motion: reduce)" srcset="{stem}-compact-still.svg"'
+        compact_moving = f'media="(max-width: 700px)" srcset="{stem}-compact.svg"'
+        self.assertLess(readme.index(compact_still.encode()), readme.index(compact_moving.encode()))
+        self.assertNotIn(b'@keyframes', outputs[f"{stem}-compact-still.svg"])
         snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
         archived = refresh.outputs(config, snapshot)
         self.assertNotIn(f"{prefix}-still.svg", archived)
@@ -411,7 +416,7 @@ class Profile(unittest.TestCase):
         root = refresh.CARD_DIR
         projects = [name for name in files if name.startswith(f"{root}/project-")]
         self.assertTrue(projects)
-        for name, dimensions in [(n, ("420", "200")) for n in projects] + [
+        for name, dimensions in [(n, ("700", "224") if "-wide" in n else ("348", "214")) for n in projects] + [
             (f"{root}/activity.svg", ("700", "200")),
             (f"{root}/activity-compact.svg", ("348", "234")),
             (f"{root}/stats.svg", ("348", "200")),
@@ -424,7 +429,7 @@ class Profile(unittest.TestCase):
                     image = svg.find(f".//{ns}image")
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
-                                         ("262", "124", "158", "76"))
+                                         ("491", "66", "175", "136") if "-wide" in name else ("220", "128", "108", "74"))
                         self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
                         self.assertIsNone(image.get("clip-path"))
                         self.assertTrue(image.get("href").startswith("data:image/png;base64,"))
@@ -445,8 +450,8 @@ class Profile(unittest.TestCase):
         readme = output["README.md"]
         self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
         self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
-        markers = (b"## <sub>Activity</sub>", b"activity.svg", b"stats.svg",
-                   b"languages.svg", b"## <sub>Projects</sub>", b"project-1-")
+        markers = (b"## Projects", b"Tools and mods for games.", b"project-1-",
+                   b"project-2-", b"## Activity", b"activity.svg", b"stats.svg", b"languages.svg")
         offsets = [readme.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(set(offsets)))
         svg = ET.fromstring(output["assets/generated/project-2-project-layout-fixture.svg"])

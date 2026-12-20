@@ -12,7 +12,9 @@ python -B -m unittest discover -s tests
 `--refresh` reads public GitHub data and updates the saved snapshot and cards.
 `--check` is read-only and uses the saved snapshot without networking.
 Use `--render` to regenerate the layout from that snapshot after editing copy or
-styling. Edit `profile.json` rather than the generated README. To feature another
+styling. Edit `profile.json` rather than the generated README. The first
+available project gets the full-width card and a compact mobile variant.
+To feature another
 public project, add it there with a local, attributable preview image. Only
 recognized obsolete cards in `assets/generated/` are removed; keep source
 assets outside that generated directory.
@@ -41,7 +43,8 @@ requires separate access, so the public cards do not show views or watchers.
 The repo's public topics provide the badges. If configuration selects topics,
 only matching public topics are shown; otherwise the card picks from verified
 topics up to its layout limit. The card footer shows the primary language by
-source bytes. The ACTIVE ribbon repeats every 4.95 seconds. The system's
+source bytes and the latest verified release when available. The ACTIVE ribbon
+repeats every 4.95 seconds. The system's
 reduced-motion preference selects a still version. Archived projects and local
 PNG previews are still. The SVGs use the page's color scheme, and the compact
 Activity layout is selected independently based on viewport width.
@@ -96,8 +99,8 @@ It shows a Factorio Sandbox layout for a target, not a measured production rate.
 Factorio game assets are by Wube Software.
 
 Keep original screenshots and their attribution, but point each project's
-`image` in `profile.json` at a prepared thumbnail for a screenshot card. The tile displays the image
-in the bottom-right 158 × 76 SVG slot, so a 316 × 152 crop supplies 2× detail.
+`image` in `profile.json` at a prepared thumbnail for a screenshot card. The
+original 316 × 152 crop was sized for the earlier 158 × 76 image slot.
 Aether's crop shows the two electronic-circuit assemblers, the belts and the
 Output chest. The prepared file encodes those resized pixels as lossless WebP. To reproduce it
 with Pillow if available locally:

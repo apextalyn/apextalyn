@@ -14,8 +14,8 @@ from xml.etree import ElementTree as ET
 
 GITHUB = "https://github.com"
 OUT = "assets/generated"
-PROJECT_WIDTH, PROJECT_HEIGHT, PROJECT_DISPLAY_WIDTH = 420, 200, 414
 PROFILE_WIDTH = 700
+COMPACT_MEDIA = "(max-width: 700px)"
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT = (PROFILE_WIDTH - 4)//2, 200  # Native space between the inline cards.
 PAIR_GRAPHIC_SIZE = 88
@@ -328,21 +328,24 @@ def _metric_value(count: int) -> str:
     return str(count)
 
 
-def _project_card(project: dict, colors: dict[str, str], description: str, *, motion: bool) -> bytes:
-    width, height = PROJECT_WIDTH, PROJECT_HEIGHT
+def _project_card(project: dict, colors: dict[str, str], description: str, *, motion: bool, wide: bool) -> bytes:
+    width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 214)
     theme = THEME
     thumb = project["thumbnail"]
     contain_image = project["image_fit"] == "contain"
-    left, photo_x, photo_y = 20, 262, 124
+    left, title_y, title_size = (30, 86, 31) if wide else (20, 77, 23)
+    summary_y, summary_size, summary_spacing = (120, 16, 22) if wide else (105, 13, 17)
+    topics_y, footer_y = (159, 202) if wide else (143, 193)
+    photo_x, photo_y, photo_w, photo_h = (491, 66, 175, 136) if wide else (220, 128, 108, 74)
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="6"/></clipPath>'
         f'<clipPath id="status-stripe"><rect width="{width}" height="24"/></clipPath>'
-        f'<clipPath id="thumbnail"><rect x="{photo_x}" y="{photo_y}" width="180" height="110" rx="6"/>'
+        f'<clipPath id="thumbnail"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" rx="6"/>'
         '</clipPath></defs>',
         '<g clip-path="url(#tile)">',
         *_tape(width, project["archived"], theme, motion=motion),
     ]
-    right = width-18
+    right = width-left
     metrics = [
         ("star", "Current GitHub stars", project["stars"]),
         ("fork", "Current GitHub forks", project["forks"]),
@@ -355,34 +358,31 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         symbol_x = right-_width(value, 12)-20
         elements.extend([
             f'<g class="repo-metric-{icon}"><title>{label}: {count:,}</title>',
-            _icon(icon, symbol_x, 45, theme["muted"], 16),
-            _text(right, 57, value, 12, theme["muted"], end=True),
+            _icon(icon, symbol_x, 37, theme["muted"], 16),
+            _text(right, 49, value, 12, theme["muted"], end=True),
             '</g>',
         ])
         right = symbol_x-13
 
-    elements.extend([
-        _icon("repo", 23, 43, theme["muted"], 16),
-        _text(50, 57, _short(project["title"], int(right-50), 17), 17, theme["accent_ink"], bold=True),
-    ])
-    for i, line in enumerate(_wrap(project["summary"], width-2*left, 13, 2)):
-        elements.append(_text(left, 92+19*i, line, 13, theme["muted"]))
+    limit = photo_x-15 if thumb else width-left
+    title_limit = limit if wide else width-left
+    elements.append(_text(left, title_y, _short(project["title"], title_limit-left, title_size),
+                          title_size, theme["accent_ink"], bold=True))
+    summary_limit = limit if wide else width-left
+    for i, line in enumerate(_wrap(project["summary"], summary_limit-left, summary_size, 2)):
+        elements.append(_text(left, summary_y+summary_spacing*i, line, summary_size, theme["muted"]))
 
-    if thumb and contain_image:
+    if thumb:
+        fit = 'meet' if contain_image else 'slice'
+        clip = '' if contain_image else ' clip-path="url(#thumbnail)"'
         elements.append(
-            f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{width-photo_x}" height="{height-photo_y}" '
-            'preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>'
+            f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" '
+            f'preserveAspectRatio="xMidYMid {fit}"{clip} aria-hidden="true"/>'
         )
-    elif thumb:
-        elements.extend([
-            # Pack the visible part only; the frame extends beyond the tile and is clipped.
-            f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{width-photo_x}" height="{height-photo_y}" '
-            'preserveAspectRatio="xMidYMid slice" clip-path="url(#thumbnail)" aria-hidden="true"/>',
-            f'<rect x="{photo_x}" y="{photo_y}" width="180" height="110" '
-            f'rx="6" fill="none" stroke="{theme["rule"]}"/>',
-        ])
+        if not contain_image:
+            elements.append(f'<rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" '
+                            f'rx="6" fill="none" stroke="{theme["rule"]}"/>')
 
-    limit = photo_x-12 if thumb else width-left
     size, gap = 11, 6
     remaining = limit-left
     chips = []
@@ -401,23 +401,32 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         elements.append('<g class="repo-topics" aria-hidden="true">')
         for tag, chip_width in chips:
             elements.extend([
-                _rect(x, 126, chip_width, 20, theme["chip"], 10),
-                f'<text x="{x+chip_width/2:g}" y="140" text-anchor="middle" font-size="{size}" '
+                _rect(x, topics_y, chip_width, 20, theme["chip"], 10),
+                f'<text x="{x+chip_width/2:g}" y="{topics_y+14}" text-anchor="middle" font-size="{size}" '
                 f'fill="{theme["accent_ink"]}">{escape(tag)}</text>',
             ])
             x += chip_width+gap
         elements.append("</g>")
 
     language = project["language"]
+    release = project["release"]
+    release_x = left
     if language:
+        language_x = left+18
+        language_width = (limit-language_x)//2 if release else limit-language_x
+        language_label = _short(language, language_width, 12)
         dots = [
-            f'<circle cx="26" cy="178" r="6" fill="{_language_color(language, colors, palette)}"/>'
+            f'<circle cx="{left+6}" cy="{footer_y-4}" r="6" fill="{_language_color(language, colors, palette)}"/>'
             for palette in (PALETTES["light"], PALETTES["dark"])
         ]
         elements.extend([
             _themed(*dots),
-            _text(38, 182, _short(language, limit-38, 12), 12, theme["muted"]),
+            _text(language_x, footer_y, language_label, 12, theme["muted"]),
         ])
+        release_x = language_x + _width(language_label, 12) + 18
+    if release:
+        label = _short(f"Release {release[0]}", int(limit-release_x), 12)
+        elements.append(_text(release_x, footer_y, label, 12, theme["muted"]))
     elements.append("</g>")
     return _card(width, height, project["title"], description, elements, radius=6)
 
@@ -735,12 +744,19 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if project["thumbnail"]:
             metadata += " " + project["thumbnail"][1]
         motion = not project["archived"]
-        files[f"{OUT}/{stem}.svg"] = _project_card(project, colors, metadata, motion=motion)
-        source = ""
-        if motion:
-            files[f"{OUT}/{stem}-still.svg"] = _project_card(project, colors, metadata, motion=False)
-            source = f'<source media="(prefers-reduced-motion: reduce)" srcset="{OUT}/{stem}-still.svg">'
-        image = _picture(stem, metadata, PROJECT_DISPLAY_WIDTH, source=source)
+        layouts = ((f"{stem}-compact", COMPACT_MEDIA, False), (f"{stem}-wide", "", True)) if i == 0 else (
+            (stem, "", False),
+        )
+        sources = []
+        for variant, media, wide in layouts:
+            files[f"{OUT}/{variant}.svg"] = _project_card(project, colors, metadata, motion=motion, wide=wide)
+            if motion:
+                files[f"{OUT}/{variant}-still.svg"] = _project_card(project, colors, metadata, motion=False, wide=wide)
+                still_media = " and ".join(filter(None, (media, "(prefers-reduced-motion: reduce)")))
+                sources.append(f'<source media="{still_media}" srcset="{OUT}/{variant}-still.svg">')
+            if media:
+                sources.append(f'<source media="{media}" srcset="{OUT}/{variant}.svg">')
+        image = _picture(layouts[-1][0], metadata, source="".join(sources))
         tiles.append(f'<a href="{escape(project["repo"])}">{image}</a>')
 
     for stem, compact in (("activity", False), ("activity-compact", True)):
@@ -756,15 +772,19 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if language_total else "No language data in the featured public repository snapshot."
     )
     stats_html = f'<a href="{GITHUB}/{account}">{_picture("stats", stats_alt, PAIR_CARD_WIDTH)}</a>'
-    activity_source = f'<source media="(max-width: 700px)" srcset="{OUT}/activity-compact.svg">'
+    activity_source = f'<source media="{COMPACT_MEDIA}" srcset="{OUT}/activity-compact.svg">'
+    if tiles:
+        readme.append("## Projects")
+        intro = _plain(config.get("intro", ""))
+        if intro:
+            readme.append(f"<p>{escape(intro)}</p>")
+        readme.append(_centered_row(tiles[:1]))
+        for i in range(1, len(tiles), 2):
+            readme.append(_centered_row(tiles[i:i+2]))
     readme.extend([
-        "## <sub>Activity</sub>",
+        "## Activity",
         _centered_row([_picture("activity", profile_alt, source=activity_source)]),
         _centered_row([stats_html, _picture("languages", languages_alt, PAIR_CARD_WIDTH)]),
     ])
-    if tiles:
-        readme.append("## <sub>Projects</sub>")
-    for i in range(0, len(tiles), 2):
-        readme.append(_centered_row(tiles[i:i+2]))
     files["README.md"] = ("\n\n".join(readme) + "\n").encode("utf-8")
     return files
