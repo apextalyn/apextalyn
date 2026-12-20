@@ -425,7 +425,9 @@ class Profile(unittest.TestCase):
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
                                          ("262", "124", "158", "76"))
-                        self.assertEqual(image.get("clip-path"), "url(#thumbnail)")
+                        self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
+                        self.assertIsNone(image.get("clip-path"))
+                        self.assertTrue(image.get("href").startswith("data:image/png;base64,"))
 
     def test_future_second_project_has_its_own_link_and_card(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
@@ -436,6 +438,7 @@ class Profile(unittest.TestCase):
         data["latest_release"] = None
         project["repo"] = config["account"] + "/project-layout-fixture"
         project["title"] = "Layout fixture"
+        project.pop("image_fit", None)
         config["projects"].append(project)
         snapshot["projects"][project["repo"]] = data
         output = refresh.outputs(config, snapshot)
@@ -446,4 +449,7 @@ class Profile(unittest.TestCase):
                    b"languages.svg", b"## <sub>Projects</sub>", b"project-1-")
         offsets = [readme.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(set(offsets)))
-        self.assertIn("assets/generated/project-2-project-layout-fixture.svg", output)
+        svg = ET.fromstring(output["assets/generated/project-2-project-layout-fixture.svg"])
+        image = svg.find(".//{http://www.w3.org/2000/svg}image")
+        self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid slice")
+        self.assertEqual(image.get("clip-path"), "url(#thumbnail)")

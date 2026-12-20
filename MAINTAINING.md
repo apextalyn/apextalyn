@@ -86,13 +86,17 @@ The workflow uses its default GitHub token with job-level `contents: write`.
 Both commit identities are set to `github-actions[bot]` so refresh commits are
 attributed to the bot.
 
-The unchanged [Aether Architect source PNG](assets/source/aether-architect.png)
+The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
+project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
+show a logo at its original proportions without a crop or frame.
+
+The [original showcase screenshot](assets/source/aether-architect.png)
 is a [public screenshot from the project](https://github.com/apextalyn/aether-architect/blob/f6599a6535974e7c5fdd8edfa2ccd8b102ac0694/assets/screenshots/factory.png).
 It shows a Factorio Sandbox layout for a target, not a measured production rate.
 Factorio game assets are by Wube Software.
 
 Keep original screenshots and their attribution, but point each project's
-`image` in `profile.json` at a prepared thumbnail. The tile displays the image
+`image` in `profile.json` at a prepared thumbnail for a screenshot card. The tile displays the image
 in the bottom-right 158 × 76 SVG slot, so a 316 × 152 crop supplies 2× detail.
 Aether's crop shows the two electronic-circuit assemblers, the belts and the
 Output chest. The prepared file encodes those resized pixels as lossless WebP. To reproduce it

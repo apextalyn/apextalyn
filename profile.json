@@ -7,8 +7,9 @@
       "title": "Aether Architect",
       "summary": "Plan production in Factorio and generate factory blueprints from target rates.",
       "tags": ["factorio", "blueprints"],
-      "image": "assets/source/aether-architect-thumb.webp",
-      "image_alt": "Factorio Sandbox layout for a target of 120 electronic circuits per minute. Game assets by Wube Software."
+      "image": "assets/source/aether-architect-logo.png",
+      "image_alt": "Aether Architect logo with factory machines drawn on a blue blueprint.",
+      "image_fit": "contain"
     }
   ]
 }

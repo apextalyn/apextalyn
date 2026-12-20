@@ -332,6 +332,7 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     width, height = PROJECT_WIDTH, PROJECT_HEIGHT
     theme = THEME
     thumb = project["thumbnail"]
+    contain_image = project["image_fit"] == "contain"
     left, photo_x, photo_y = 20, 262, 124
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="6"/></clipPath>'
@@ -367,7 +368,12 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     for i, line in enumerate(_wrap(project["summary"], width-2*left, 13, 2)):
         elements.append(_text(left, 92+19*i, line, 13, theme["muted"]))
 
-    if thumb:
+    if thumb and contain_image:
+        elements.append(
+            f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{width-photo_x}" height="{height-photo_y}" '
+            'preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>'
+        )
+    elif thumb:
         elements.extend([
             # Pack the visible part only; the frame extends beyond the tile and is clipped.
             f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{width-photo_x}" height="{height-photo_y}" '
@@ -679,6 +685,9 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
                        key=lambda name: (-language_values[name], name.casefold(), name), default=None)
         covered += int(language is not None)
         thumbnail = _thumbnail(root, source["image"], source["image_alt"]) if source["image"] else None
+        image_fit = source.get("image_fit", "cover")
+        if image_fit not in ("contain", "cover"):
+            raise ValueError("Thumbnail fit must be contain or cover")
         metrics = {}
         for name in ("stars", "forks", "downloads"):
             value = facts[name]
@@ -690,6 +699,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             "tags": _topic_tags(facts.get("topics"), source.get("tags", [])), **metrics,
             "release": _released_url(repo, facts["latest_release"]) if facts["latest_release"] else None,
             "thumbnail": thumbnail,
+            "image_fit": image_fit,
             "language": language,
         })
 
