@@ -285,7 +285,7 @@ def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]
     ])
     # Render one extra repeat beyond the visible right edge for the animation.
     for x in range(0, width+step, step):
-        items.append(_text(x+step/4, 16, label, 11, ink, bold=True))
+        items.append(_text(x+step/4, 16, label, 12, ink, bold=True))
         items.append(f'<circle cx="{x+3*step/4:g}" cy="12" r="1.25" fill="{ink}"/>')
     items.extend(["</g>", "</g>"])
     return items
@@ -313,15 +313,15 @@ def _metric_value(count: int) -> str:
 
 
 def _project_card(project: dict, colors: dict[str, str], description: str, *, motion: bool, wide: bool) -> bytes:
-    width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 214)
+    width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 234)
     theme = THEME
     thumb = project["thumbnail"]
     contain_image = project["image_fit"] == "contain"
     left = CARD_PAD
-    title_y, title_size = (86, 31) if wide else (77, 23)
-    summary_y, summary_size, summary_spacing = (120, 16, 22) if wide else (105, 13, 17)
-    topics_y, footer_y = (159, 202) if wide else (143, 193)
-    photo_x, photo_y, photo_h = (491, 66, 136) if wide else (210, 128, 74)
+    title_y, title_size = (78, 31) if wide else (70, 23)
+    summary_y, summary_size, summary_spacing = (112, 16, 22) if wide else (98, 13, 17)
+    topics_y, footer_y = (153, 202) if wide else (139, 212)
+    photo_x, photo_y, photo_h = (491, 54, 128) if wide else (210, 119, 74)
     photo_w = width - CARD_PAD - photo_x
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="{CARD_RADIUS}"/></clipPath>'
@@ -344,8 +344,8 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         symbol_x = right-_width(value, 12)-20
         elements.extend([
             f'<g class="repo-metric-{icon}"><title>{label}: {count:,}</title>',
-            _icon(icon, symbol_x, 37, theme["muted"], 16),
-            _text(right, 49, value, 12, theme["muted"], end=True),
+            _icon(icon, symbol_x, footer_y-12, theme["muted"], 16),
+            _text(right, footer_y, value, 12, theme["muted"], end=True),
             '</g>',
         ])
         right = symbol_x-13
@@ -399,7 +399,7 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     release_x = left
     if language:
         language_x = left+18
-        language_width = (limit-language_x)//2 if release else limit-language_x
+        language_width = (right-language_x)//2 if release else right-language_x
         language_label = _short(language, language_width, 12)
         dots = [
             f'<circle cx="{left+6}" cy="{footer_y-4}" r="6" fill="{_language_color(language, colors, palette)}"/>'
@@ -411,7 +411,7 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         ])
         release_x = language_x + _width(language_label, 12) + 18
     if release:
-        label = _short(f"Release {release[0]}", int(limit-release_x), 12)
+        label = _short(f"Release {release[0]}", int(right-release_x), 12)
         elements.append(_text(release_x, footer_y, label, 12, theme["muted"]))
     elements.append("</g>")
     return _card(width, height, project["title"], description, elements)

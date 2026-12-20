@@ -413,7 +413,7 @@ class Profile(unittest.TestCase):
         still = outputs[f"{prefix}-still.svg"]
         self.assertIn(b'translateX(-112px)', moving)
         self.assertIn(b'7s linear infinite', moving)
-        self.assertIn(b'>Active</text>', moving)
+        self.assertRegex(moving, rb'<text [^>]+font-size="12"[^>]*>Active</text>')
         self.assertIn(b'prefers-reduced-motion: reduce', moving)
         animation = next(line for line in moving.splitlines(keepends=True) if b'@keyframes' in line)
         self.assertEqual(moving.replace(animation, b"", 1), still)
@@ -443,7 +443,7 @@ class Profile(unittest.TestCase):
         root = refresh.CARD_DIR
         projects = [name for name in files if name.startswith(f"{root}/project-")]
         self.assertTrue(projects)
-        for name, dimensions in [(n, ("700", "224") if "-wide" in n else ("348", "214")) for n in projects] + [
+        for name, dimensions in [(n, ("700", "224") if "-wide" in n else ("348", "234")) for n in projects] + [
             (f"{root}/activity.svg", ("700", "200")),
             (f"{root}/activity-compact.svg", ("348", "256")),
             (f"{root}/stats.svg", ("348", "200")),
@@ -456,10 +456,15 @@ class Profile(unittest.TestCase):
                     image = svg.find(f".//{ns}image")
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
-                                         ("491", "66", "179", "136") if "-wide" in name else ("210", "128", "108", "74"))
+                                         ("491", "54", "179", "128") if "-wide" in name else ("210", "119", "108", "74"))
                         self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
                         self.assertIsNone(image.get("clip-path"))
                         self.assertTrue(image.get("href").startswith("data:image/png;base64,"))
+                    metrics = svg.findall(f'.//{ns}g[@class="repo-metric-star"]/{ns}text')
+                    labels = [node for node in svg.iter(ns+"text")
+                              if node.text == "Lua" or node.text.startswith("Release ")]
+                    self.assertTrue(metrics and labels)
+                    self.assertEqual(len({node.get("y") for node in metrics + labels}), 1)
 
     def test_future_second_project_has_its_own_link_and_card(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
