@@ -361,8 +361,13 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     if thumb:
         fit = 'meet' if contain_image else 'slice'
         clip = '' if contain_image else ' clip-path="url(#thumbnail)"'
+        image_x, image_w = photo_x, photo_w
+        if wide and contain_image:
+            # Center the logo above the right-hand metrics using a square slot.
+            image_w = photo_h
+            image_x = width - CARD_PAD - 56 - image_w//2
         elements.append(
-            f'<image href="{thumb[0]}" x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" '
+            f'<image href="{thumb[0]}" x="{image_x}" y="{photo_y}" width="{image_w}" height="{photo_h}" '
             f'preserveAspectRatio="xMidYMid {fit}"{clip} aria-hidden="true"/>'
         )
         if not contain_image:
