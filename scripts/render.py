@@ -60,6 +60,7 @@ ICONS = {
     "pull": "M4 5v6M12 11V7a3 3 0 0 0-3-3H8m2-2L8 4l2 2M5.5 3.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm0 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm8 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z",
     "issue": "M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM8 5v3.5m0 2.1v.15",
     "clock": "M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM8 4.5V8l2.5 1.5",
+    "calendar": "M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 7h10",
     "activity": "M1.5 8h3l2-4 3 8 2-4h3",
 }
 PIXELS = {
@@ -437,6 +438,7 @@ def _profile_data(
     window = snapshot.get("contributions")
     months = Counter()
     ytd = None
+    last = None
 
     if window is not None:
         start, end = (date.fromisoformat(window[key]) for key in ("start", "end"))
@@ -446,6 +448,7 @@ def _profile_data(
         january = date(year, 1, 1)
         if end.year != year or start > january:
             raise ValueError("The contribution calendar must cover the current UTC year to date")
+        last = next((end - timedelta(days=i) for i, count in enumerate(reversed(days)) if count), None)
         ytd = sum(days[(january-start).days:])
         for i, count in enumerate(days[(january-start).days:]):
             day = january + timedelta(days=i)
@@ -471,7 +474,14 @@ def _profile_data(
         ("repo", f"{public:,} public {'repository' if public == 1 else 'repositories'}"),
         ("clock", when),
     ]
-    description = f"{account}. {rows[0][1]}. Currently {rows[1][1]}. {joined}. {calendar}"
+    description = f"{account}. {rows[0][1]}. Currently {rows[1][1]}. {joined}."
+    if last:
+        label = f"{MONTHS[last.month-1]} {last.day}"
+        if last.year != year:
+            label += f" {last.year}"
+        rows.append(("calendar", f"Last contribution · {label}"))
+        description += f" Last contribution on {last.isoformat()} UTC."
+    description += f" {calendar}"
     return rows, list(months.items()), description
 
 
@@ -482,6 +492,10 @@ def _profile_card(
     width, height = (PAIR_CARD_WIDTH, 234) if compact else (PROFILE_WIDTH, 200)
     left, right, top, baseline = (30, width-44, 144, 200) if compact else (265, 645, 50, 160)
     name_y, first_y, row_gap = (33, 59, 22) if compact else (40, 84, 28)
+    extra_height = (len(rows)-3)*row_gap if compact else 0
+    height += extra_height
+    top += extra_height
+    baseline += extra_height
     info_x = CARD_PAD+21
     limit = width-CARD_PAD-info_x if compact else left-info_x-16
     body = []
@@ -489,14 +503,16 @@ def _profile_card(
     body.append(_text(CARD_PAD, name_y, _short(account, limit+21, 22), 22, theme["accent_ink"]))
     for i, (icon, label) in enumerate(rows):
         y = first_y+i*row_gap
+        size = 13 if icon == "calendar" and not compact else 14
+        line_limit = left-info_x-6 if size == 13 else limit
         body.extend([_icon(icon, CARD_PAD, y-14, theme["muted"], 16),
-                     _text(info_x, y, _short(label, limit, 14), 14, theme["muted"])])
+                     _text(info_x, y, _short(label, line_limit, size), size, theme["muted"])])
 
     if not months:
         body.append(_text(left, 137 if compact else 105, "Annual contributions unavailable", 13, theme["muted"]))
         return _card(width, height, f"{account} profile", description, body)
 
-    body.append(_text(right, 133 if compact else 35, "GitHub contributions", 10, theme["muted"], end=True))
+    body.append(_text(right, 133+extra_height if compact else 35, "GitHub contributions", 10, theme["muted"], end=True))
     peak = max(count for _, count in months)
     tick_target = 3 if compact else 9
     decade = 10**max(0, len(str(max(peak, 1)))-2)

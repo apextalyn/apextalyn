@@ -241,6 +241,7 @@ class Profile(unittest.TestCase):
         ns = "{http://www.w3.org/2000/svg}"
         description = activity.find(ns + "desc").text
         self.assertIn("5 contributions in 2027", description)
+        self.assertIn("Last contribution on 2027-03-01 UTC.", description)
         self.assertIn("2027-01-01 through 2027-03-15 UTC", description)
         self.assertIn("2027-01: 2, 2027-02: 0, 2027-03: 3", description)
         self.assertIn(snapshot["account"]["created_at"], description)
@@ -253,6 +254,25 @@ class Profile(unittest.TestCase):
                     if node.get("d", "").startswith(f"M{x[0]:g} ") and "H" in node.get("d", ""))
         rail_end = float(axis.split("H", 1)[1].split("V", 1)[0])
         self.assertAlmostEqual((x[-1] - x[0]) / (rail_end - x[0]), 2/11, places=5)
+
+    def test_last_contribution_can_be_from_the_previous_year(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        end = date(2027, 1, 4)
+        days = [0]*365
+        days[-5] = 3  # December 31
+        snapshot["contributions"] = {
+            "start": (end-timedelta(days=364)).isoformat(), "end": end.isoformat(), "days": days,
+        }
+        snapshot["activity"]["end"] = end.isoformat()
+        ns = "{http://www.w3.org/2000/svg}"
+        files = refresh.outputs(self.config, snapshot)
+        for name in ("activity.svg", "activity-compact.svg"):
+            card = ET.fromstring(files[f"assets/generated/{name}"])
+            labels = [node.text for node in card.iter(ns+"text")]
+            joined = next(i for i, label in enumerate(labels) if label.startswith("Joined "))
+            self.assertEqual(labels[joined+1], "Last contribution · Dec 31 2026")
+        days[-5] = 0
+        self.assertNotIn(b"Last contribution", refresh.outputs(self.config, snapshot)["README.md"])
 
     def test_calendar_month_ticks_are_centered_and_even_in_both_sizes(self):
         files = refresh.outputs(self.config, self.snapshot)
@@ -418,7 +438,7 @@ class Profile(unittest.TestCase):
         self.assertTrue(projects)
         for name, dimensions in [(n, ("700", "224") if "-wide" in n else ("348", "214")) for n in projects] + [
             (f"{root}/activity.svg", ("700", "200")),
-            (f"{root}/activity-compact.svg", ("348", "234")),
+            (f"{root}/activity-compact.svg", ("348", "256")),
             (f"{root}/stats.svg", ("348", "200")),
             (f"{root}/languages.svg", ("348", "200")),
         ]:

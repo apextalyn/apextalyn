@@ -25,7 +25,9 @@ one exact UTC value per displayed day, not the Events feed. The generator
 checks the whole source grid and total before taking the current calendar year.
 Both the counter and plot use January 1 through the snapshot date. The axis
 shows January to December, but future months are not plotted and the latest
-month may be partial. These are counts GitHub shows publicly; a profile may
+month may be partial. Last contribution shows the most recent date with a
+nonzero count in the full public calendar, including the previous year when
+applicable. These are counts GitHub shows publicly; a profile may
 include anonymized totals if its owner enables them. The generator does not
 authenticate to the page or fetch private repository details. The public Users
 API supplies the join date and current public repository count, which are not

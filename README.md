@@ -9,7 +9,7 @@
 ## Activity
 
 <p align="center">
-<picture><source media="(max-width: 700px)" srcset="assets/generated/activity-compact.svg"><img src="assets/generated/activity.svg" alt="apextalyn. 46 contributions in 2026. Currently 2 public repositories. Joined GitHub on 2025-12-05. GitHub contribution calendar for 2026, 2026-01-01 through 2026-12-20 UTC. Future months are not plotted, and the latest month may be partial. Dated monthly totals: 2026-01: 0, 2026-02: 0, 2026-03: 0, 2026-04: 0, 2026-05: 0, 2026-06: 0, 2026-07: 0, 2026-08: 0, 2026-09: 0, 2026-10: 0, 2026-11: 2, 2026-12: 44."></picture>
+<picture><source media="(max-width: 700px)" srcset="assets/generated/activity-compact.svg"><img src="assets/generated/activity.svg" alt="apextalyn. 46 contributions in 2026. Currently 2 public repositories. Joined GitHub on 2025-12-05. Last contribution on 2026-12-20 UTC. GitHub contribution calendar for 2026, 2026-01-01 through 2026-12-20 UTC. Future months are not plotted, and the latest month may be partial. Dated monthly totals: 2026-01: 0, 2026-02: 0, 2026-03: 0, 2026-04: 0, 2026-05: 0, 2026-06: 0, 2026-07: 0, 2026-08: 0, 2026-09: 0, 2026-10: 0, 2026-11: 2, 2026-12: 44."></picture>
 </p>
 
 <p align="center">
