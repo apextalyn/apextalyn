@@ -38,9 +38,9 @@ the ignored `previews/` directory.
 [Refresh profile data](.github/workflows/refresh.yml) runs daily at 00:00 Moscow
 time (21:00 UTC on the previous day). It also supports manual runs from the
 Actions tab. The job runs the offline tests before fetching profile data. It
-uses `GITHUB_TOKEN` with `contents: write` and commits changed generated outputs
-as `github-actions[bot]`. Repository settings allow
-`actions/checkout` and `actions/setup-python`.
+uses `GITHUB_TOKEN` with `contents: write` to verify the public default branch
+and publish changed generated outputs as `github-actions[bot]`. Repository
+settings allow `actions/checkout` and `actions/setup-python`.
 
 ## Statistics and rendering
 

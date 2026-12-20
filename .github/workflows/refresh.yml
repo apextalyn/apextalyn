@@ -22,11 +22,14 @@ jobs:
       contents: write
     steps:
       - name: Confirm the public default branch
+        env:
+          PROFILE_REPO_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           # A scheduled run does not have a documented repository webhook payload.
           default_ref="$(
-            curl --disable --fail --silent --show-error --no-location --proto '=https' --max-time 12 \
+            printf 'Authorization: Bearer %s\n' "${PROFILE_REPO_TOKEN:?Missing workflow token}" |
+            curl --disable --fail --silent --show-error --no-location --proto '=https' --max-time 12 -H @- \
               -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2026-03-10' \
               https://api.github.com/repos/apextalyn/apextalyn |
               jq -er 'select(.full_name == "apextalyn/apextalyn" and .private == false and .visibility == "public")
@@ -68,15 +71,15 @@ jobs:
           token = os.environ.pop("PROFILE_PUSH_TOKEN", "")
           if os.environ.get("GITHUB_REPOSITORY") != repo or not ref.startswith("refs/heads/"):
               raise SystemExit("Profile updates are limited to the public profile's default branch.")
-          def public_json(path):
-              return json.loads(subprocess.check_output([
-                  "curl", "--disable", "--fail", "--silent", "--show-error", "--no-location",
-                  "--proto", "=https", "--max-time", "12", "--max-filesize", "1048576",
-                  "-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2026-03-10",
-                  f"https://api.github.com{path}",
-              ]))
+          if not token:
+              raise SystemExit("The workflow token is missing.")
 
-          metadata = public_json(f"/repos/{repo}")
+          metadata = json.loads(subprocess.check_output([
+              "curl", "--disable", "--fail", "--silent", "--show-error", "--no-location",
+              "--proto", "=https", "--max-time", "12", "--max-filesize", "1048576", "-H", "@-",
+              "-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2026-03-10",
+              f"https://api.github.com/repos/{repo}",
+          ], input=f"Authorization: Bearer {token}\n".encode("ascii")))
           if (not isinstance(metadata, dict) or metadata.get("full_name") != repo
                   or metadata.get("private") is not False or metadata.get("visibility") != "public"):
               raise SystemExit("GitHub did not confirm the expected public profile repository.")
@@ -115,8 +118,6 @@ jobs:
               print("Public profile outputs are already up to date.")
               raise SystemExit(0)
 
-          if not token:
-              raise SystemExit("The workflow token is missing.")
           bot_name = "github-actions[bot]"
           bot_email = "41898282+github-actions[bot]@users.noreply.github.com"
           identities = {
