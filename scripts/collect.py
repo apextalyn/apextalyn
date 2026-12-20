@@ -5,6 +5,8 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from http.client import HTTPException
+from math import ceil
+from time import sleep, time
 from urllib.error import HTTPError
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -23,6 +25,7 @@ _GITHUB_JSON = "application/vnd.github+json"
 _DOWNLOAD_PAGE_BUDGET = 24  # Public release and release-asset pages per repository.
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}\Z")
 _MAX_BODY = 8 * 1024 * 1024
+_MAX_RATE_LIMIT_WAIT = 90
 _ABSENT = object()
 _LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\Z")
 _REPO = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
@@ -51,7 +54,45 @@ class _NoRedirect(HTTPRedirectHandler):
 _HTTP = build_opener(ProxyHandler({}), _NoRedirect())
 
 
-def _api_json(path, *, token=None, allow_404=False, allow_401=False, accept=_GITHUB_JSON):
+def _rate_limit_delay(error):
+    if error.code not in (403, 429):
+        return None
+    retry_after = error.headers.get("Retry-After", "").strip()
+    delay = max(1, int(retry_after)) if retry_after.isascii() and retry_after.isdecimal() else None
+    if error.headers.get("X-RateLimit-Remaining") == "0":
+        reset = error.headers.get("X-RateLimit-Reset", "").strip()
+        if reset.isascii() and reset.isdecimal():
+            return max(delay or 1, ceil(int(reset) - time()))
+        if delay is None:
+            return _MAX_RATE_LIMIT_WAIT + 1  # There is no confirmed reset time.
+    if delay is not None:
+        return delay
+    if error.code == 429 or b"secondary rate limit" in error.read(8192).lower():
+        return 60
+    return None
+
+
+def _open_github(request):
+    for attempt in range(2):
+        try:
+            return _HTTP.open(request, timeout=12)
+        except HTTPError as error:
+            try:
+                delay = _rate_limit_delay(error)
+            finally:
+                error.close()
+            if delay is None:
+                raise
+            if attempt:
+                raise CollectError(f"GitHub rate limit (HTTP {error.code}) persisted after a retry "
+                                   f"for {request.selector}") from None
+            if delay > _MAX_RATE_LIMIT_WAIT:
+                raise CollectError(f"GitHub rate limit (HTTP {error.code}) for {request.selector}; "
+                                   "retry deferred beyond the wait budget") from None
+            sleep(delay)
+
+
+def _api_json(path, *, token=None, allow_404=False, accept=_GITHUB_JSON):
     headers = {
         "Accept": accept,
         "User-Agent": "apextalyn-profile",
@@ -61,7 +102,7 @@ def _api_json(path, *, token=None, allow_404=False, allow_401=False, accept=_GIT
         headers["Authorization"] = f"Bearer {token}"
     request = Request(_API + path, headers=headers, method="GET")
     try:
-        with _HTTP.open(request, timeout=12) as response:
+        with _open_github(request) as response:
             if response.status != 200:
                 raise CollectError(f"GitHub returned HTTP {response.status} for {path}")
             content_type = response.headers.get_content_type()
@@ -72,8 +113,7 @@ def _api_json(path, *, token=None, allow_404=False, allow_401=False, accept=_GIT
                 raise CollectError(f"GitHub response is too large for {path}")
             return json.loads(body), response.headers.get("Link")
     except HTTPError as exc:
-        exc.close()
-        if (allow_404 and exc.code == 404) or (allow_401 and exc.code == 401):
+        if allow_404 and exc.code == 404:
             return _ABSENT, None
         raise CollectError(f"GitHub returned HTTP {exc.code} for {path}") from None
     except (OSError, HTTPException, UnicodeError, json.JSONDecodeError):
@@ -171,7 +211,7 @@ def _profile_contributions(login, today):
     })
     try:
         # The public HTML is deliberately requested without authentication.
-        with _HTTP.open(request, timeout=12) as response:
+        with _open_github(request) as response:
             if response.status != 200 or response.headers.get_content_type() != "text/html":
                 raise CollectError("GitHub did not return the public contribution calendar")
             body = response.read(_MAX_BODY + 1)
@@ -179,7 +219,6 @@ def _profile_contributions(login, today):
                 raise CollectError("The GitHub contribution calendar response is too large")
             html = body.decode("utf-8")
     except HTTPError as exc:
-        exc.close()
         raise CollectError(f"GitHub contribution calendar returned HTTP {exc.code}") from None
     except (OSError, HTTPException, UnicodeError):
         raise CollectError("Could not read the public GitHub contribution calendar") from None
@@ -653,13 +692,6 @@ def _activity_and_stats(account, token, *, today=None):
         "contributed_to": len(contribution_repos) or None,
     }
     return activity, stats
-
-
-def collect_stats(account: str) -> dict:
-    """Collect just the all-time card metrics, with anonymous public REST requests."""
-    if not isinstance(account, str) or not _LOGIN.fullmatch(account):
-        raise CollectError("Invalid GitHub account in profile config")
-    return _activity_and_stats(_account(account), None)[1]
 
 
 def collect(config: dict, token: str | None = None) -> dict:

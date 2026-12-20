@@ -37,8 +37,9 @@ the ignored `previews/` directory.
 
 [Refresh profile data](.github/workflows/refresh.yml) runs daily at 00:00 Moscow
 time (21:00 UTC on the previous day). It also supports manual runs from the
-Actions tab. The job uses `GITHUB_TOKEN` with `contents: write` and commits
-changed generated outputs as `github-actions[bot]`. Repository settings allow
+Actions tab. The job runs the offline tests before fetching profile data. It
+uses `GITHUB_TOKEN` with `contents: write` and commits changed generated outputs
+as `github-actions[bot]`. Repository settings allow
 `actions/checkout` and `actions/setup-python`.
 
 ## Statistics and rendering
@@ -99,9 +100,11 @@ The sources are deduplicated, and no evidence is shown as Unavailable, not zero.
 [GitHub Search](https://docs.github.com/en/rest/search/search) exposes indexed
 public records with search and pagination limits; [public Events](https://docs.github.com/en/rest/activity/events)
 provide recent evidence only, not a lifetime event log. When the available
-pages cannot verify a count, it is Unavailable. Request errors (including rate
-limits), incomplete search, calendar integrity or inconsistent pagination
-retain the last valid snapshot. No private data is fetched.
+pages cannot verify a count, it is Unavailable. For a rate-limited request,
+the collector retries once if the required wait is at most 90 seconds. It
+honors GitHub's retry or reset headers and waits one minute for a secondary
+limit without a retry header. If collection still fails, the last valid
+snapshot is retained. No private data is fetched.
 
 ## Assets and credits
 

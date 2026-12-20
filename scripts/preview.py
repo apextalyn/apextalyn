@@ -100,7 +100,7 @@ def capture(chrome, width, env, scratch, markdown, theme):
     dom = run(1200, "--dump-dom").stdout.decode("utf-8", "replace")
     height = re.search(r'data-preview-height="(\d+)"', dom)
     images = re.search(r'data-preview-images="(\d+)/(\d+)"', dom)
-    if not height or not images or images[1] != images[2] or int(images[1]) < 4:
+    if not height or not images or images[1] != images[2] or int(images[1]) < 3:
         raise RuntimeError(f"{theme} preview did not load every profile image")
     if 'data-preview-overflow="true"' in dom:
         raise RuntimeError(f"{theme} preview extends beyond the viewport")

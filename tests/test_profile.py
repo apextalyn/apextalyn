@@ -3,15 +3,20 @@
 import calendar
 import copy
 from datetime import date, timedelta
-from io import StringIO
+from email.message import Message
+from io import BytesIO, StringIO
 from pathlib import Path
+import struct
+from subprocess import CompletedProcess
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
+from urllib.response import addinfourl
 import xml.etree.ElementTree as ET
 
-from scripts import refresh, render
+from scripts import preview, refresh, render
 from scripts import collect as github
 from scripts.collect import CollectError, parse_contributions
 
@@ -31,6 +36,55 @@ def calendar_fixture(days):
 
 
 class Sources(unittest.TestCase):
+    @staticmethod
+    def rate_response(code, headers, body=b""):
+        message = Message()
+        for key, value in headers.items():
+            message[key] = value
+        return HTTPError("https://api.github.com/search/issues", code, "Forbidden", message, BytesIO(body))
+
+    def test_api_retries_short_primary_and_secondary_limits(self):
+        for code, headers, body, delay in (
+            (429, {"Retry-After": "7"}, b"", 7),
+            (403, {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1030"}, b"", 30),
+            (403, {"X-RateLimit-Remaining": "3"}, b'{"message":"Secondary rate limit"}', 60),
+        ):
+            with self.subTest(code=code, headers=headers):
+                error = self.rate_response(code, headers, body)
+                success_headers = Message()
+                success_headers["Content-Type"] = "application/json"
+                success = addinfourl(BytesIO(b'{"total_count": 0}'), success_headers, error.url, 200)
+                with (patch.object(github._HTTP, "open", side_effect=[error, success]) as open_request,
+                      patch.object(github, "sleep") as wait, patch.object(github, "time", return_value=1000)):
+                    self.assertEqual(github._api_json("/search/issues"), ({"total_count": 0}, None))
+                wait.assert_called_once_with(delay)
+                self.assertEqual(open_request.call_count, 2)
+                self.assertTrue(error.fp.closed)
+
+    def test_api_does_not_retry_forbidden_or_wait_through_long_limits(self):
+        for headers, body, expected in (
+            ({"X-RateLimit-Remaining": "3"}, b'{"message":"Forbidden"}', "returned HTTP 403"),
+            ({"Retry-After": "600"}, b"", "retry deferred"),
+            ({"X-RateLimit-Remaining": "0"}, b"", "retry deferred"),
+        ):
+            with self.subTest(headers=headers):
+                error = self.rate_response(403, headers, body)
+                with (patch.object(github._HTTP, "open", side_effect=error) as open_request,
+                      patch.object(github, "sleep") as wait):
+                    with self.assertRaisesRegex(CollectError, expected):
+                        github._api_json("/search/issues")
+                open_request.assert_called_once()
+                wait.assert_not_called()
+
+    def test_api_stops_after_the_retry_is_rate_limited(self):
+        errors = [self.rate_response(429, {"Retry-After": "5"}) for _ in range(2)]
+        with (patch.object(github._HTTP, "open", side_effect=errors) as open_request,
+              patch.object(github, "sleep") as wait):
+            with self.assertRaisesRegex(CollectError, "persisted after a retry"):
+                github._api_json("/search/issues")
+        self.assertEqual(open_request.call_count, 2)
+        wait.assert_called_once_with(5)
+
     def test_calendar_keeps_exact_days_and_drops_week_padding(self):
         start, end = date(2023, 3, 1), date(2024, 2, 29)
         padding = start - timedelta(days=1)
@@ -176,6 +230,24 @@ class LifetimeStats(unittest.TestCase):
         self.assertEqual(stopped.exception.code, 1)
         self.assertIn("HTTP 429", stderr.getvalue())
         write.assert_not_called()
+
+
+class Preview(unittest.TestCase):
+    def test_capture_accepts_three_cards_and_rejects_an_unloaded_image(self):
+        width, height = 390, 600
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">2I", width, height)
+        with tempfile.TemporaryDirectory(prefix=".profile-test-", dir=refresh.ROOT) as folder:
+            scratch = Path(folder)
+            (scratch / "profile-light.png").write_bytes(png)
+            for loaded in (3, 2):
+                dom = f'<html data-preview-height="{height}" data-preview-images="{loaded}/3">'.encode()
+                results = [CompletedProcess([], 0, stdout=dom), CompletedProcess([], 0)]
+                with self.subTest(loaded=loaded), patch.object(preview.subprocess, "run", side_effect=results):
+                    if loaded == 3:
+                        self.assertEqual(preview.capture("chrome", width, {}, scratch, "", "light"), (png, height))
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "did not load every profile image"):
+                            preview.capture("chrome", width, {}, scratch, "", "light")
 
 
 class Profile(unittest.TestCase):
