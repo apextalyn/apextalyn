@@ -14,8 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CSS = """
 :root {font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-       --bg:#fff; --border:#d0d7de; --text:#1f2328; --dim:#59636e; --link:#0969da}
-:root[data-theme=dark] {--bg:#0d1117; --border:#30363d; --text:#f0f6fc; --dim:#9198a1; --link:#4493f8}
+       color-scheme:light; --bg:#fff; --border:#d0d7de; --text:#1f2328; --dim:#59636e; --link:#0969da}
+:root[data-theme=dark] {color-scheme:dark; --bg:#0d1117; --border:#30363d; --text:#f0f6fc; --dim:#9198a1; --link:#4493f8}
 * {box-sizing:border-box}
 body {margin:0; padding:24px; background:var(--bg); color:var(--text)}
 main {width:min(100%, 904px); margin:auto; padding:24px 32px 32px; border:1px solid var(--border); border-radius:6px}

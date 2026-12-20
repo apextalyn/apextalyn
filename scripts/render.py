@@ -447,7 +447,14 @@ def _profile_card(
     name_y, first_y, row_gap = (33, 59, 22) if compact else (40, 84, 28)
     info_x = CARD_PAD+21
     limit = width-CARD_PAD-info_x if compact else left-info_x-16
-    body = [_text(CARD_PAD, name_y, _short(account, limit+21, 22), 22, theme["accent_ink"])]
+    body = []
+    if compact:
+        # The compact source is viewport-only; the SVG inherits the host's color-scheme.
+        roles = ("paper", "rule", "muted", "accent_ink")
+        colors = "".join(f"--activity-{role}:{PALETTES['dark'][role]};" for role in roles)
+        body.append(f"<style>@media (prefers-color-scheme: dark){{svg{{{colors}}}}}</style>")
+        theme = {**theme, **{role: f"var(--activity-{role},{theme[role]})" for role in roles}}
+    body.append(_text(CARD_PAD, name_y, _short(account, limit+21, 22), 22, theme["accent_ink"]))
     for i, (icon, label) in enumerate(rows):
         y = first_y+i*row_gap
         body.extend([_icon(icon, CARD_PAD, y-14, theme["muted"], 16),
@@ -608,11 +615,8 @@ def _picture(stem: str, alt: str, width: int, *, compact: bool = False, motion: 
         ])
         stem = still
     if compact:
-        pieces.extend([
-            '<source media="(max-width: 700px) and (prefers-color-scheme: dark)" '
-            f'srcset="{OUT}/{stem}-compact-dark.svg">',
-            f'<source media="(max-width: 700px)" srcset="{OUT}/{stem}-compact-light.svg">',
-        ])
+        # GitHub replaces the whole media condition on themed sources in manual color modes.
+        pieces.append(f'<source media="(max-width: 700px)" srcset="{OUT}/{stem}-compact-light.svg">')
     dimensions = "" if compact else f' width="{width}"'
     pieces.extend([
         f'<source media="(prefers-color-scheme: dark)" srcset="{OUT}/{stem}-dark.svg">',
@@ -723,9 +727,11 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
                 files[f"{OUT}/{stem}-still-{name}.svg"] = _project_card(project, palette, colors, metadata, motion=False)
         tiles.append(f'<a href="{escape(project["repo"])}">{_picture(stem, metadata, PROJECT_DISPLAY_WIDTH, motion=motion)}</a>')
 
+    files[f"{OUT}/activity-compact-light.svg"] = _profile_card(
+        account, profile, months, profile_alt, PALETTES["light"], compact=True,
+    )
     for name, palette in PALETTES.items():
         files[f"{OUT}/activity-{name}.svg"] = _profile_card(account, profile, months, profile_alt, palette, compact=False)
-        files[f"{OUT}/activity-compact-{name}.svg"] = _profile_card(account, profile, months, profile_alt, palette, compact=True)
         files[f"{OUT}/stats-{name}.svg"] = _stats_card(stats, stats_alt, palette, _mark(root, name))
         files[f"{OUT}/languages-{name}.svg"] = _language_card(languages, covered, len(projects), palette, colors)
 

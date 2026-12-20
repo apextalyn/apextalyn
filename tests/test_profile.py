@@ -257,23 +257,43 @@ class Profile(unittest.TestCase):
     def test_calendar_month_ticks_are_centered_and_even_in_both_sizes(self):
         files = refresh.outputs(self.config, self.snapshot)
         ns = "{http://www.w3.org/2000/svg}"
-        for theme in ("light", "dark"):
-            for name in ("activity", "activity-compact"):
-                svg = ET.fromstring(files[f"assets/generated/{name}-{theme}.svg"])
-                if self.snapshot["contributions"] is None:
-                    self.assertFalse(svg.findall(f'.//{ns}text[@class="month-label"]'))
-                    continue
-                labels = svg.findall(f'.//{ns}text[@class="month-label"]')
-                ticks = svg.findall(f'.//{ns}path[@class="month-tick"]')
-                self.assertEqual([x.text for x in labels], "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())
-                self.assertEqual(len(ticks), 12)
-                coords = [float(x.get("x")) for x in labels]
-                step = (coords[-1]-coords[0]) / 11
-                self.assertGreater(step, 24)
-                for i, (label, tick) in enumerate(zip(labels, ticks)):
-                    self.assertEqual(label.get("text-anchor"), "middle")
-                    self.assertTrue(tick.get("d").startswith(f'M{label.get("x")} '))
-                    self.assertAlmostEqual(coords[i], coords[0]+i*step, delta=.01)
+        for name in ("activity-light", "activity-dark", "activity-compact-light"):
+            svg = ET.fromstring(files[f"assets/generated/{name}.svg"])
+            if self.snapshot["contributions"] is None:
+                self.assertFalse(svg.findall(f'.//{ns}text[@class="month-label"]'))
+                continue
+            labels = svg.findall(f'.//{ns}text[@class="month-label"]')
+            ticks = svg.findall(f'.//{ns}path[@class="month-tick"]')
+            self.assertEqual([x.text for x in labels], "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())
+            self.assertEqual(len(ticks), 12)
+            coords = [float(x.get("x")) for x in labels]
+            step = (coords[-1]-coords[0]) / 11
+            self.assertGreater(step, 24)
+            for i, (label, tick) in enumerate(zip(labels, ticks)):
+                self.assertEqual(label.get("text-anchor"), "middle")
+                self.assertTrue(tick.get("d").startswith(f'M{label.get("x")} '))
+                self.assertAlmostEqual(coords[i], coords[0]+i*step, delta=.01)
+
+    def test_activity_uses_one_viewport_rule_before_wide_theme_sources(self):
+        files = refresh.outputs(self.config, self.snapshot)
+        readme = files["README.md"].decode("utf-8")
+        folder = refresh.CARD_DIR
+        compact = f"{folder}/activity-compact-light.svg"
+        self.assertIn(
+            f'<picture><source media="(max-width: 700px)" srcset="{compact}">'
+            f'<source media="(prefers-color-scheme: dark)" srcset="{folder}/activity-dark.svg">'
+            f'<img src="{folder}/activity-light.svg" alt=',
+            readme,
+        )
+        self.assertNotIn(f"{folder}/activity-compact-dark.svg", files)
+        self.assertNotIn("contributing-ov-file", readme)
+        ns = "{http://www.w3.org/2000/svg}"
+        svg = ET.fromstring(files[compact])
+        css = svg.find(f".//{ns}style").text
+        self.assertIn("@media (prefers-color-scheme: dark)", css)
+        self.assertIn(f"--activity-paper:{render.PALETTES['dark']['paper']};", css)
+        self.assertEqual(svg.find(f"{ns}rect").get("fill"),
+                         f"var(--activity-paper,{render.PALETTES['light']['paper']})")
 
     def test_all_language_marks_use_one_github_linguist_palette(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
@@ -393,7 +413,7 @@ class Profile(unittest.TestCase):
         self.assertTrue(projects)
         for name, dimensions in [(n, ("420", "200")) for n in projects] + [
             (f"{root}/activity-dark.svg", ("700", "200")),
-            (f"{root}/activity-compact-dark.svg", ("348", "234")),
+            (f"{root}/activity-compact-light.svg", ("348", "234")),
             (f"{root}/stats-dark.svg", ("348", "200")),
             (f"{root}/languages-dark.svg", ("348", "200")),
         ]:
