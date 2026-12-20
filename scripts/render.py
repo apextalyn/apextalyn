@@ -494,7 +494,13 @@ def _profile_card(
     if peak and len(points) > 1:
         rail = _contribution_curve(points)
         body.extend([
-            f'<path class="contributions-area" d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="{theme["accent"]}"/>',
+            f'<defs><linearGradient id="activity-intensity" gradientUnits="userSpaceOnUse" '
+            f'x1="0" x2="0" y1="{baseline}" y2="{top}">'
+            f'<stop offset="0" stop-color="{theme["accent"]}" stop-opacity="0.10"/>'
+            f'<stop offset="0.48" stop-color="{theme["accent"]}" stop-opacity="0.45"/>'
+            f'<stop offset="1" stop-color="{theme["accent_ink"]}" stop-opacity="0.98"/>'
+            '</linearGradient></defs>',
+            f'<path class="contributions-area" d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="url(#activity-intensity)"/>',
             f'<path class="contributions-line" d="{rail}" fill="none" stroke="{theme["accent_ink"]}" stroke-width="1"/>',
         ])
     elif peak:
