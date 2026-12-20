@@ -450,7 +450,7 @@ class Profile(unittest.TestCase):
         readme = output["README.md"]
         self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
         self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
-        markers = (b"## Projects", b"Tools and mods for games.", b"project-1-",
+        markers = (b"## Projects", b"project-1-",
                    b"project-2-", b"## Activity", b"activity.svg", b"stats.svg", b"languages.svg")
         offsets = [readme.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(set(offsets)))

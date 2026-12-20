@@ -2,8 +2,6 @@
 
 ## Projects
 
-<p>Tools and mods for games.</p>
-
 <p align="center">
 <a href="https://github.com/apextalyn/aether-architect"><picture><source media="(max-width: 700px) and (prefers-reduced-motion: reduce)" srcset="assets/generated/project-1-aether-architect-compact-still.svg"><source media="(max-width: 700px)" srcset="assets/generated/project-1-aether-architect-compact.svg"><source media="(prefers-reduced-motion: reduce)" srcset="assets/generated/project-1-aether-architect-wide-still.svg"><img src="assets/generated/project-1-aether-architect-wide.svg" alt="Aether Architect. Plan production in Factorio and generate factory blueprints from target rates. Public repository totals: Stars: 2 (currently retained stars); Forks: 0 (current GitHub fork count); Downloads: 51 (currently available uploaded assets on published public GitHub releases). Not archived on GitHub. Topics: factorio, blueprints. Primary language by source bytes: Lua. Latest release: v0.7.1. Aether Architect logo with factory machines drawn on a blue blueprint."></picture></a>
 </p>
