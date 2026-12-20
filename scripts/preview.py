@@ -25,8 +25,6 @@ article table {max-width:100%; margin:0 auto 16px; border-spacing:0; border-coll
 article td {padding:6px 12px; border:1px solid var(--border)}
 article h1, article h2 {margin:16px 0; padding-bottom:.3em; border-bottom:1px solid var(--border); line-height:1.25}
 article h1 {font-size:2em} article h2 {font-size:1.5em}
-/* Match Primer normalize for the native sub label inside GitHub headings. */
-article h2 sub {font-size:75%; line-height:0; position:relative; vertical-align:baseline; bottom:-.25em}
 article p {margin:0 0 16px} article > :last-child {margin-bottom:0}
 article a {color:var(--link)}
 @media(max-width:600px) {body{padding:10px} main{padding:16px} article td{padding:5px}}

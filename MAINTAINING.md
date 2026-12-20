@@ -1,5 +1,7 @@
 # Maintaining the profile
 
+## Editing and checks
+
 Python 3.11 or later is enough to update or check the profile. Run these commands
 from the repository root:
 
@@ -14,10 +16,32 @@ python -B -m unittest discover -s tests
 Use `--render` to regenerate the layout from that snapshot after editing copy or
 styling. Edit `profile.json` rather than the generated README. The first
 available project gets the full-width card and a compact mobile variant.
-To feature another
-public project, add it there with a local, attributable preview image. Only
-recognized obsolete cards in `assets/generated/` are removed; keep source
-assets outside that generated directory.
+Add projects in `profile.json` and keep their original images and credits in
+`assets/source/` and `image_alt`, respectively. The generated README,
+the SVG cards under `assets/generated/`, and the snapshot at
+`data/public.json` are committed so GitHub can serve the profile as soon as
+the branch updates.
+
+## Local previews
+
+With Chromium and PowerShell 7 installed, render the light and dark previews:
+
+```sh
+python -B scripts/preview.py
+```
+
+Use `--width 390` to preview a narrow layout. Both screenshots are written to
+the ignored `previews/` directory.
+
+## Automatic updates
+
+[Refresh profile data](.github/workflows/refresh.yml) runs daily at 00:00 Moscow
+time (21:00 UTC on the previous day). It also supports manual runs from the
+Actions tab. The job uses `GITHUB_TOKEN` with `contents: write` and commits
+changed generated outputs as `github-actions[bot]`. Repository settings allow
+`actions/checkout` and `actions/setup-python`.
+
+## Statistics and rendering
 
 The profile card reads the
 [anonymous GitHub profile calendar](https://github.com/users/apextalyn/contributions):
@@ -76,52 +100,11 @@ pages cannot verify a count, it is Unavailable. Request errors (including rate
 limits), incomplete search, calendar integrity or inconsistent pagination
 retain the last valid snapshot. No private data is fetched.
 
-To render the two local previews, use an installed Chromium-based browser and
-PowerShell 7:
-
-```sh
-python -B scripts/preview.py
-```
-
-This renders the generated README in a GitHub-like frame, not on a published
-GitHub profile. Once published and enabled on the public profile's default
-branch, the workflow is scheduled daily at 00:00 Moscow time (21:00 UTC on the
-previous day), and can still be started manually.
-[GitHub can delay top-of-hour runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-The workflow uses its default GitHub token with job-level `contents: write`.
-Both commit identities are set to `github-actions[bot]` so refresh commits are
-attributed to the bot.
+## Assets and credits
 
 The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
 project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
-
-The [original showcase screenshot](assets/source/aether-architect.png)
-is a [public screenshot from the project](https://github.com/apextalyn/aether-architect/blob/f6599a6535974e7c5fdd8edfa2ccd8b102ac0694/assets/screenshots/factory.png).
-It shows a Factorio Sandbox layout for a target, not a measured production rate.
-Factorio game assets are by Wube Software.
-
-Keep original screenshots and their attribution, but point each project's
-`image` in `profile.json` at a prepared thumbnail for a screenshot card. The
-original 316 × 152 crop was sized for the earlier 158 × 76 image slot.
-Aether's crop shows the two electronic-circuit assemblers, the belts and the
-Output chest. The prepared file encodes those resized pixels as lossless WebP. To reproduce it
-with Pillow if available locally:
-
-```python
-from PIL import Image
-
-with Image.open("assets/source/aether-architect.png") as original:
-    thumbnail = original.convert("RGBA").resize(
-        (316, 152), Image.Resampling.LANCZOS, box=(91, 498, 486, 688),
-    )
-thumbnail.save("assets/source/aether-architect-thumb.webp", "WEBP",
-               lossless=True, method=6, exact=True)
-```
-
-For another project, keep the full screenshot and prepare a crop that shows
-its subject. Keep the credit in `image_alt`. The scheduled refresh only embeds
-the prepared file; it does not need Pillow.
 
 Top Languages shows the source-byte split for featured public repositories.
 Its donut, legend and project markers share colors derived from the bundled

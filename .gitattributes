@@ -1,0 +1,4 @@
+# The generator checks the exact bytes of its committed outputs.
+/README.md text eol=lf
+/assets/generated/*.svg text eol=lf
+/data/public.json text eol=lf

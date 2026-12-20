@@ -1,6 +1,17 @@
+# Python
 __pycache__/
 *.pyc
-.work/
-acceptance/
-previews/
-.preview-*/
+/.venv/
+
+# Local previews and interrupted runs
+/previews/
+/.preview-*/
+/.profile-test-*/
+/.refresh-*
+/assets/generated/.refresh-*
+/data/.refresh-*
+
+# Desktop metadata
+.DS_Store
+Desktop.ini
+Thumbs.db
