@@ -479,12 +479,10 @@ class Profile(unittest.TestCase):
         outputs = refresh.outputs(config, snapshot)
         moving = outputs[f"{prefix}.svg"]
         still = outputs[f"{prefix}-still.svg"]
-        self.assertIn(b'translateX(-112px)', moving)
-        self.assertIn(b'7s linear infinite', moving)
         self.assertRegex(moving, rb'<text [^>]+font-size="12"[^>]*>Active</text>')
-        self.assertIn(b'prefers-reduced-motion: reduce', moving)
+        self.assertIn(b'prefers-reduced-motion: no-preference', moving)
         self.assertIn(b'<animateTransform', moving)
-        motion_markup = (b'@keyframes', b'<animateTransform', b'class="sheen"')
+        motion_markup = (b'<animateTransform', b'class="sheen"')
         self.assertEqual(b"".join(line for line in moving.splitlines(keepends=True)
                                   if not any(marker in line for marker in motion_markup)), still)
         self.assertIn(b'class="repo-metric-download"', still)
@@ -499,11 +497,10 @@ class Profile(unittest.TestCase):
         compact_still = f'media="{render.COMPACT_MEDIA} and (prefers-reduced-motion: reduce)" srcset="{stem}-compact-still.svg"'
         compact_moving = f'media="{render.COMPACT_MEDIA}" srcset="{stem}-compact.svg"'
         self.assertLess(readme.index(compact_still.encode()), readme.index(compact_moving.encode()))
-        self.assertNotIn(b'@keyframes', outputs[f"{stem}-compact-still.svg"])
+        self.assertNotIn(b'<animateTransform', outputs[f"{stem}-compact-still.svg"])
         snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
         archived = refresh.outputs(config, snapshot)
         self.assertNotIn(f"{prefix}-still.svg", archived)
-        self.assertNotIn(b'@keyframes', archived[f"{prefix}.svg"])
         self.assertNotIn(b'<animateTransform', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}.svg"])

@@ -9,17 +9,12 @@
 <g clip-path="url(#tile)">
 <rect x="0" y="0" width="348" height="24" rx="0" fill="var(--chip,#F6E5DD)"/>
 <g clip-path="url(#status-stripe)" aria-hidden="true">
-<g class="status-labels" text-anchor="middle">
-<text x="28" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="84" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="140" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="196" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="252" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="308" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="364" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="420" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="476" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="532" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<g text-anchor="middle">
+<text x="58" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<circle cx="116" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<text x="174" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<circle cx="232" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<text x="290" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
 </g>
 </g>
 <g class="repo-metric-download"><title>Downloads of currently available published release assets: 51</title>

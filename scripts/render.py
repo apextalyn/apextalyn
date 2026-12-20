@@ -218,8 +218,10 @@ def _icon(name: str, x: float, y: float, color: str, size: int = 14) -> str:
             'stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
 
-def _sheen(left: float, right: float, width: float, duration: int, *, delay: int = 0) -> str:
-    start = left-width
+def _sheen(left: float, right: float) -> str:
+    width = (right-left)*0.32
+    start = left-width-1
+    end = right+1
     return (
         '<style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style>'
         '<defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" '
@@ -228,8 +230,8 @@ def _sheen(left: float, right: float, width: float, duration: int, *, delay: int
         '<stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/>'
         '<stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/>'
         '<animateTransform attributeName="gradientTransform" type="translate" '
-        f'values="{start:g} 0;{start:g} 0;{right:g} 0;{right:g} 0" '
-        f'keyTimes="0;0.12;0.54;1" begin="{delay}s" dur="{duration}s" repeatCount="indefinite"/>'
+        f'values="{start:g} 0;{start:g} 0;{end:g} 0;{end:g} 0" '
+        'keyTimes="0;0.12;0.54;1" dur="9s" repeatCount="indefinite"/>'
         '</linearGradient></defs>'
     )
 
@@ -237,28 +239,21 @@ def _sheen(left: float, right: float, width: float, duration: int, *, delay: int
 def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]:
     label = "Archived" if archived else "Active"
     band, ink = (theme["track"], theme["muted"]) if archived else (theme["chip"], theme["accent_ink"])
-    step = 112
+    repeats = max(1, width//112)
+    step = width/repeats
     items = [_rect(0, 0, width, STATUS_HEIGHT, band)]
-    if motion and not archived:
-        items.append(
-            "<style>"
-            f"@keyframes status-travel{{to{{transform:translateX(-{step}px)}}}}"
-            ".status-labels{animation:status-travel 7s linear infinite}"
-            "@media (prefers-reduced-motion: reduce){.status-labels{animation:none}}"
-            "</style>"
-        )
     items.append('<g clip-path="url(#status-stripe)" aria-hidden="true">')
     if motion and not archived:
         items.extend([
-            _sheen(0, width, width*0.32, 12, delay=1),
+            _sheen(0, width),
             f'<rect class="sheen" display="none" width="{width}" height="{STATUS_HEIGHT}" '
             'fill="url(#sheen)" opacity="0.16"/>',
         ])
-    items.append('<g class="status-labels" text-anchor="middle">')
-    # Render one extra repeat beyond the visible right edge for the animation.
-    for x in range(0, width+step, step):
-        items.append(_text(x+step/4, 16, label, 12, ink, bold=True))
-        items.append(f'<circle cx="{x+3*step/4:g}" cy="12" r="1.25" fill="{ink}"/>')
+    items.append('<g text-anchor="middle">')
+    for i in range(repeats):
+        items.append(_text((i+0.5)*step, 16, label, 12, ink, bold=True))
+        if i < repeats-1:
+            items.append(f'<circle cx="{(i+1)*step:g}" cy="12" r="1.25" fill="{ink}"/>')
     items.extend(["</g>", "</g>"])
     return items
 
@@ -528,23 +523,11 @@ def _profile_card(
         body.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2" fill="{theme["accent_ink"]}"/>')
 
     if motion and peak and len(points) > 1:
-        glint_width = min(points[-1][0]-points[0][0], (right-left)*0.28)
-        start = points[0][0]-glint_width
-        end = points[-1][0]+2
         body.extend([
-            '<style>@media (prefers-reduced-motion: no-preference){.activity-glint{display:inline}}</style>',
-            f'<defs><linearGradient id="activity-glint" gradientUnits="userSpaceOnUse" '
-            f'x1="0" x2="{glint_width:.3f}" y1="0" y2="0">'
-            f'<stop offset="0" stop-color="{theme["accent"]}" stop-opacity="0"/>'
-            f'<stop offset="0.52" stop-color="{theme["ink"]}" stop-opacity="0.76"/>'
-            f'<stop offset="1" stop-color="{theme["accent"]}" stop-opacity="0"/>'
-            '<animateTransform attributeName="gradientTransform" type="translate" '
-            f'values="{start:.3f} 0;{start:.3f} 0;{end:.3f} 0;{end:.3f} 0" '
-            'keyTimes="0;0.14;0.53;1" dur="8s" repeatCount="indefinite"/>'
-            '</linearGradient></defs>',
-            '<g class="activity-glint" display="none" aria-hidden="true">',
-            f'<path d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="url(#activity-glint)" opacity="0.16"/>',
-            f'<path d="{rail}" fill="none" stroke="url(#activity-glint)" stroke-width="1.7"/>',
+            _sheen(points[0][0], points[-1][0]),
+            '<g class="sheen" display="none" aria-hidden="true">',
+            f'<path d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="url(#sheen)" opacity="0.24"/>',
+            f'<path d="{rail}" fill="none" stroke="url(#sheen)" stroke-width="1.7" opacity="0.72"/>',
             '</g>',
         ])
     for index, label in enumerate(MONTHS):
@@ -591,7 +574,7 @@ def _share_bar(x: int, y: float, share: float, color: str) -> str:
     )
 
 
-def _donut(slices: list[tuple[int, str]], *, motion: bool, delay: int) -> list[str]:
+def _donut(slices: list[tuple[int, str]], *, motion: bool) -> list[str]:
     slices = [(value, color) for value, color in slices if value > 0]
     cx, cy = DONUT_CENTER
     outer, inner = DONUT_OUTER, DONUT_INNER
@@ -620,7 +603,7 @@ def _donut(slices: list[tuple[int, str]], *, motion: bool, delay: int) -> list[s
     body.append('</g>')
     if motion and slices:
         body.extend([
-            _sheen(cx-outer, cx+outer, outer, 9, delay=delay),
+            _sheen(cx-outer, cx+outer),
             f'<circle class="sheen" display="none" aria-hidden="true" cx="{cx}" cy="{cy}" r="{radius:g}" '
             f'fill="none" stroke="url(#sheen)" stroke-width="{outer-inner}" opacity="0.24"/>',
             f'<circle class="sheen" display="none" aria-hidden="true" cx="{cx}" cy="{cy}" r="{outer-1.6:g}" '
@@ -649,7 +632,7 @@ def _stats_card(
         ])
         if total and number is not None:
             body.append(_share_bar(CARD_PAD+21, y+5, number/total, color))
-    body.extend(_donut(slices, motion=motion, delay=0))
+    body.extend(_donut(slices, motion=motion))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
@@ -676,7 +659,7 @@ def _language_card(
             f"{name}: {amount/total_bytes:.1%} ({amount:,} bytes)" for name, amount in languages
         )
     slices = [(amount, colors[name]) for name, amount in languages]
-    body.extend(_donut(slices, motion=motion, delay=2))
+    body.extend(_donut(slices, motion=motion))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 

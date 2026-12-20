@@ -8,21 +8,15 @@
 <defs><clipPath id="tile"><rect width="348" height="234" rx="6"/></clipPath><clipPath id="status-stripe"><rect width="348" height="24"/></clipPath><clipPath id="thumbnail"><rect x="210" y="119" width="108" height="74" rx="6"/></clipPath></defs>
 <g clip-path="url(#tile)">
 <rect x="0" y="0" width="348" height="24" rx="0" fill="var(--chip,#F6E5DD)"/>
-<style>@keyframes status-travel{to{transform:translateX(-112px)}}.status-labels{animation:status-travel 7s linear infinite}@media (prefers-reduced-motion: reduce){.status-labels{animation:none}}</style>
 <g clip-path="url(#status-stripe)" aria-hidden="true">
-<style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style><defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="0" x2="111.36" y1="0" y2="0" gradientTransform="translate(-111.36 0)"><stop offset="0" stop-color="#FFF2DC" stop-opacity="0"/><stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/><stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-111.36 0;-111.36 0;348 0;348 0" keyTimes="0;0.12;0.54;1" begin="1s" dur="12s" repeatCount="indefinite"/></linearGradient></defs>
+<style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style><defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="0" x2="111.36" y1="0" y2="0" gradientTransform="translate(-112.36 0)"><stop offset="0" stop-color="#FFF2DC" stop-opacity="0"/><stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/><stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-112.36 0;-112.36 0;349 0;349 0" keyTimes="0;0.12;0.54;1" dur="9s" repeatCount="indefinite"/></linearGradient></defs>
 <rect class="sheen" display="none" width="348" height="24" fill="url(#sheen)" opacity="0.16"/>
-<g class="status-labels" text-anchor="middle">
-<text x="28" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="84" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="140" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="196" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="252" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="308" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="364" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="420" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
-<text x="476" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
-<circle cx="532" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<g text-anchor="middle">
+<text x="58" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<circle cx="116" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<text x="174" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<circle cx="232" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<text x="290" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
 </g>
 </g>
 <g class="repo-metric-download"><title>Downloads of currently available published release assets: 51</title>
