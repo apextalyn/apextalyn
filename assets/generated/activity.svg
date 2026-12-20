@@ -3,7 +3,7 @@
 <title id="card-title">apextalyn profile</title>
 <desc id="card-description">apextalyn. 51 contributions in 2026. Currently 2 public repositories. Joined GitHub on 2025-12-05. Last contribution on 2026-12-20 UTC. GitHub contribution calendar for 2026, 2026-01-01 through 2026-12-20 UTC. Future months are not plotted, and the latest month may be partial. Dated monthly totals: 2026-01: 0, 2026-02: 0, 2026-03: 0, 2026-04: 0, 2026-05: 0, 2026-06: 0, 2026-07: 0, 2026-08: 0, 2026-09: 0, 2026-10: 0, 2026-11: 2, 2026-12: 49.</desc>
 <style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#DB8966;}.light-palette{display:none}.dark-palette{display:inline}}</style>
-<rect x="0" y="0" width="700" height="200" rx="5" fill="var(--paper,#FFFAF7)"/>
+<rect x="0" y="0" width="700" height="200" rx="6" fill="var(--paper,#FFFAF7)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
 <text x="30" y="40" font-size="22" fill="var(--accent_ink,#A14C32)">apextalyn</text>
 <svg x="30" y="70" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h3l2-4 3 8 2-4h3" fill="none" stroke="var(--muted,#574943)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -14,46 +14,46 @@
 <text x="51" y="140" font-size="14" fill="var(--muted,#574943)">Joined Dec 2025</text>
 <svg x="30" y="154" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 7h10" fill="none" stroke="var(--muted,#574943)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <text x="51" y="168" font-size="13" fill="var(--muted,#574943)">Last contribution · Dec 20</text>
-<text x="645" y="35" font-size="10" fill="var(--muted,#574943)" text-anchor="end">GitHub contributions</text>
-<path d="M265 160H645V50" fill="none" stroke="var(--rule,#D9CDC6)"/>
-<path d="M645 160.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="163" font-size="10" fill="var(--muted,#574943)">0</text>
-<path d="M645 138.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="141" font-size="10" fill="var(--muted,#574943)">10</text>
-<path d="M645 116.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="119" font-size="10" fill="var(--muted,#574943)">20</text>
-<path d="M645 94.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="97" font-size="10" fill="var(--muted,#574943)">30</text>
-<path d="M645 72.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="75" font-size="10" fill="var(--muted,#574943)">40</text>
-<path d="M645 50.00h5" stroke="var(--rule,#D9CDC6)"/>
-<text x="654" y="53" font-size="10" fill="var(--muted,#574943)">50</text>
-<path class="contributions-area" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.600L645.000 52.200V160H265.000Z" fill="#DB8966"/>
-<path class="contributions-line" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.600L645.000 52.200" fill="none" stroke="var(--accent_ink,#A14C32)" stroke-width="1"/>
+<text x="636" y="35" font-size="10" fill="var(--muted,#574943)" text-anchor="end">GitHub contributions</text>
+<path d="M265 160H636V50" fill="none" stroke="var(--rule,#D9CDC6)"/>
+<path d="M636 160.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="163" font-size="10" fill="var(--muted,#574943)">0</text>
+<path d="M636 138.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="141" font-size="10" fill="var(--muted,#574943)">10</text>
+<path d="M636 116.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="119" font-size="10" fill="var(--muted,#574943)">20</text>
+<path d="M636 94.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="97" font-size="10" fill="var(--muted,#574943)">30</text>
+<path d="M636 72.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="75" font-size="10" fill="var(--muted,#574943)">40</text>
+<path d="M636 50.00h5" stroke="var(--rule,#D9CDC6)"/>
+<text x="645" y="53" font-size="10" fill="var(--muted,#574943)">50</text>
+<path class="contributions-area" d="M265.000 160.000C276.242 160.000 287.485 160.000 298.727 160.000C309.970 160.000 321.212 160.000 332.455 160.000C343.697 160.000 354.939 160.000 366.182 160.000C377.424 160.000 388.667 160.000 399.909 160.000C411.152 160.000 422.394 160.000 433.636 160.000C444.879 160.000 456.121 160.000 467.364 160.000C478.606 160.000 489.848 160.000 501.091 160.000C512.333 160.000 523.576 160.000 534.818 160.000C546.061 160.000 557.303 160.000 568.545 160.000C579.788 160.000 591.030 158.414 602.273 155.600C613.515 152.786 624.758 86.667 636.000 52.200V160H265.000Z" fill="#DB8966"/>
+<path class="contributions-line" d="M265.000 160.000C276.242 160.000 287.485 160.000 298.727 160.000C309.970 160.000 321.212 160.000 332.455 160.000C343.697 160.000 354.939 160.000 366.182 160.000C377.424 160.000 388.667 160.000 399.909 160.000C411.152 160.000 422.394 160.000 433.636 160.000C444.879 160.000 456.121 160.000 467.364 160.000C478.606 160.000 489.848 160.000 501.091 160.000C512.333 160.000 523.576 160.000 534.818 160.000C546.061 160.000 557.303 160.000 568.545 160.000C579.788 160.000 591.030 158.414 602.273 155.600C613.515 152.786 624.758 86.667 636.000 52.200" fill="none" stroke="var(--accent_ink,#A14C32)" stroke-width="1"/>
 <path class="month-tick" d="M265.00 160v5" stroke="var(--rule,#D9CDC6)"/>
 <text class="month-label" x="265.00" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jan</text>
-<path class="month-tick" d="M299.55 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="299.55" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Feb</text>
-<path class="month-tick" d="M334.09 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="334.09" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Mar</text>
-<path class="month-tick" d="M368.64 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="368.64" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Apr</text>
-<path class="month-tick" d="M403.18 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="403.18" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">May</text>
-<path class="month-tick" d="M437.73 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="437.73" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jun</text>
-<path class="month-tick" d="M472.27 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="472.27" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jul</text>
-<path class="month-tick" d="M506.82 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="506.82" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Aug</text>
-<path class="month-tick" d="M541.36 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="541.36" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Sep</text>
-<path class="month-tick" d="M575.91 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="575.91" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Oct</text>
-<path class="month-tick" d="M610.45 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="610.45" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Nov</text>
-<path class="month-tick" d="M645.00 160v5" stroke="var(--rule,#D9CDC6)"/>
-<text class="month-label" x="645.00" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Dec</text>
+<path class="month-tick" d="M298.73 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="298.73" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Feb</text>
+<path class="month-tick" d="M332.45 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="332.45" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Mar</text>
+<path class="month-tick" d="M366.18 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="366.18" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Apr</text>
+<path class="month-tick" d="M399.91 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="399.91" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">May</text>
+<path class="month-tick" d="M433.64 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="433.64" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jun</text>
+<path class="month-tick" d="M467.36 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="467.36" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jul</text>
+<path class="month-tick" d="M501.09 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="501.09" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Aug</text>
+<path class="month-tick" d="M534.82 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="534.82" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Sep</text>
+<path class="month-tick" d="M568.55 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="568.55" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Oct</text>
+<path class="month-tick" d="M602.27 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="602.27" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Nov</text>
+<path class="month-tick" d="M636.00 160v5" stroke="var(--rule,#D9CDC6)"/>
+<text class="month-label" x="636.00" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Dec</text>
 </g>
-<rect x="0.5" y="0.5" width="699" height="199" rx="5" fill="none" stroke="var(--rule,#D9CDC6)"/>
+<rect x="0.5" y="0.5" width="699" height="199" rx="6" fill="none" stroke="var(--rule,#D9CDC6)"/>
 </svg>

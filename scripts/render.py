@@ -15,12 +15,14 @@ from xml.etree import ElementTree as ET
 GITHUB = "https://github.com"
 OUT = "assets/generated"
 PROFILE_WIDTH = 700
-COMPACT_MEDIA = "(max-width: 700px)"
+# The GitHub profile sidebar and gutters leave a 700 px content column at 1134 px.
+COMPACT_MEDIA = "(max-width: 1133px)"
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT = (PROFILE_WIDTH - 4)//2, 200  # Native space between the inline cards.
 PAIR_GRAPHIC_SIZE = 88
 PAIR_GRAPHIC_CENTER = (PAIR_CARD_WIDTH-80, 108)
 CARD_PAD = 30
+CARD_RADIUS = 6
 ROW_GAP = 25.2
 HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
@@ -247,19 +249,17 @@ def _themed(light: str, dark: str) -> str:
     return f'<g class="light-palette">{light}</g><g class="dark-palette">{dark}</g>'
 
 
-def _card(
-    w: int, h: int, title: str, description: str, body: list[str], *, radius: int = 5,
-) -> bytes:
+def _card(w: int, h: int, title: str, description: str, body: list[str]) -> bytes:
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
         'role="img" aria-labelledby="card-title card-description">',
         f'<title id="card-title">{escape(title)}</title>',
         f'<desc id="card-description">{escape(description)}</desc>',
         THEME_STYLE,
-        _rect(0, 0, w, h, THEME["paper"], radius),
+        _rect(0, 0, w, h, THEME["paper"], CARD_RADIUS),
         f'<g font-family="{FONT}">',
         *body, '</g>',
-        f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="{radius}" '
+        f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="{CARD_RADIUS}" '
         f'fill="none" stroke="{THEME["rule"]}"/>',
         '</svg>',
     ]
@@ -334,12 +334,14 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     theme = THEME
     thumb = project["thumbnail"]
     contain_image = project["image_fit"] == "contain"
-    left, title_y, title_size = (30, 86, 31) if wide else (20, 77, 23)
+    left = CARD_PAD
+    title_y, title_size = (86, 31) if wide else (77, 23)
     summary_y, summary_size, summary_spacing = (120, 16, 22) if wide else (105, 13, 17)
     topics_y, footer_y = (159, 202) if wide else (143, 193)
-    photo_x, photo_y, photo_w, photo_h = (491, 66, 175, 136) if wide else (220, 128, 108, 74)
+    photo_x, photo_y, photo_h = (491, 66, 136) if wide else (210, 128, 74)
+    photo_w = width - CARD_PAD - photo_x
     elements = [
-        f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="6"/></clipPath>'
+        f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="{CARD_RADIUS}"/></clipPath>'
         f'<clipPath id="status-stripe"><rect width="{width}" height="24"/></clipPath>'
         f'<clipPath id="thumbnail"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" rx="6"/>'
         '</clipPath></defs>',
@@ -429,7 +431,7 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         label = _short(f"Release {release[0]}", int(limit-release_x), 12)
         elements.append(_text(release_x, footer_y, label, 12, theme["muted"]))
     elements.append("</g>")
-    return _card(width, height, project["title"], description, elements, radius=6)
+    return _card(width, height, project["title"], description, elements)
 
 
 def _profile_data(
@@ -485,13 +487,32 @@ def _profile_data(
     return rows, list(months.items()), description
 
 
+def _contribution_curve(points: list[tuple[float, float]]) -> str:
+    # Use monotone tangents on the evenly spaced monthly points. Horizontal
+    # tangents at a plateau or turning point prevent overshoot between months.
+    deltas = [end[1]-start[1] for start, end in zip(points, points[1:])]
+    tangents = [deltas[0]]
+    for before, after in zip(deltas, deltas[1:]):
+        tangents.append(2*before*after/(before+after) if before*after > 0 else 0)
+    tangents.append(deltas[-1])
+
+    x, y = points[0]
+    segments = [f"M{x:.3f} {y:.3f}"]
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(points, points[1:])):
+        dx = (x1-x0)/3
+        segments.append(f"C{x0+dx:.3f} {y0+tangents[i]/3:.3f} "
+                        f"{x1-dx:.3f} {y1-tangents[i+1]/3:.3f} {x1:.3f} {y1:.3f}")
+    return "".join(segments)
+
+
 def _profile_card(
     account: str, rows: list[tuple[str, str]], months: list[tuple[str, int]],
     description: str, *, compact: bool,
 ) -> bytes:
     width, height = (PAIR_CARD_WIDTH, 234) if compact else (PROFILE_WIDTH, 200)
-    left, right, top, baseline = (30, width-44, 144, 200) if compact else (265, 645, 50, 160)
-    name_y, first_y, row_gap = (33, 59, 22) if compact else (40, 84, 28)
+    left, top, baseline = (CARD_PAD, 144, 200) if compact else (265, 50, 160)
+    right = width-CARD_PAD-34
+    first_y, row_gap = (66, 22) if compact else (84, 28)
     extra_height = (len(rows)-3)*row_gap if compact else 0
     height += extra_height
     top += extra_height
@@ -500,7 +521,7 @@ def _profile_card(
     limit = width-CARD_PAD-info_x if compact else left-info_x-16
     body = []
     theme = THEME
-    body.append(_text(CARD_PAD, name_y, _short(account, limit+21, 22), 22, theme["accent_ink"]))
+    body.append(_text(CARD_PAD, 40, _short(account, limit+21, 22), 22, theme["accent_ink"]))
     for i, (icon, label) in enumerate(rows):
         y = first_y+i*row_gap
         size = 13 if icon == "calendar" and not compact else 14
@@ -526,13 +547,16 @@ def _profile_card(
     body.append(f'<path d="M{left} {baseline}H{right}V{top}" fill="none" stroke="{theme["rule"]}"/>')
     for count in range(0, ceiling+1, tick_step):
         y = y_at(count)
+        label = f"{count:,}"
+        if _width(label, 10) > width-CARD_PAD-right-9:
+            label = _metric_value(count)
         body.extend([f'<path d="M{right} {y:.2f}h5" stroke="{theme["rule"]}"/>',
-                     _text(right+9, y+3, _short(f"{count:,}", width-right-12, 10), 10, theme["muted"])])
+                     _text(right+9, y+3, label, 10, theme["muted"])])
 
     step = (right-left)/(len(MONTHS)-1)
     points = [(left+(int(month[-2:])-1)*step, y_at(value)) for month, value in months]
     if peak and len(points) > 1:
-        rail = "".join(f"{'M' if i == 0 else 'L'}{x:.3f} {y:.3f}" for i, (x, y) in enumerate(points))
+        rail = _contribution_curve(points)
         body.extend([
             f'<path class="contributions-area" d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="{theme["accent"]}"/>',
             f'<path class="contributions-line" d="{rail}" fill="none" stroke="{theme["accent_ink"]}" stroke-width="1"/>',

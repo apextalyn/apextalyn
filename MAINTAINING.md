@@ -23,9 +23,10 @@ The profile card reads the
 [anonymous GitHub profile calendar](https://github.com/users/apextalyn/contributions):
 one exact UTC value per displayed day, not the Events feed. The generator
 checks the whole source grid and total before taking the current calendar year.
-Both the counter and plot use January 1 through the snapshot date. The axis
-shows January to December, but future months are not plotted and the latest
-month may be partial. Last contribution shows the most recent date with a
+Both the counter and plot use January 1 through the snapshot date. The curve
+passes through the exact monthly totals and stays within the values of the
+adjacent months. The axis shows January to December, but future months are not
+plotted and the latest month may be partial. Last contribution shows the most recent date with a
 nonzero count in the full public calendar, including the previous year when
 applicable. These are counts GitHub shows publicly; a profile may
 include anonymized totals if its owner enables them. The generator does not

@@ -248,8 +248,14 @@ class Profile(unittest.TestCase):
         self.assertNotIn("2027-04:", description)
         self.assertNotIn("2026-12:", description)
         path = activity.find(f'.//{ns}path[@class="contributions-line"]').get("d")
-        x = [float(point.split()[0]) for point in path[1:].split("L")]
+        start, *curves = [tuple(map(float, piece.split())) for piece in path[1:].split("C")]
+        points = [start, *(curve[-2:] for curve in curves)]
+        x, y = zip(*points)
         self.assertEqual(len(x), 3)  # Jan, Feb, Mar only; April through December stay blank.
+        self.assertEqual(y, (86.667, 160, 50))  # The curve passes through the values 2, 0, and 3.
+        for curve, y0, y1 in zip(curves, y, y[1:]):
+            self.assertTrue(all(min(y0, y1) <= control <= max(y0, y1)
+                                for control in (curve[1], curve[3])))
         axis = next(node.get("d") for node in activity.findall(f"{ns}g/{ns}path")
                     if node.get("d", "").startswith(f"M{x[0]:g} ") and "H" in node.get("d", ""))
         rail_end = float(axis.split("H", 1)[1].split("V", 1)[0])
@@ -288,7 +294,7 @@ class Profile(unittest.TestCase):
             self.assertEqual(len(ticks), 12)
             coords = [float(x.get("x")) for x in labels]
             step = (coords[-1]-coords[0]) / 11
-            self.assertGreater(step, 24)
+            self.assertGreater(step, max(render._width(label.text, 10) for label in labels))
             for i, (label, tick) in enumerate(zip(labels, ticks)):
                 self.assertEqual(label.get("text-anchor"), "middle")
                 self.assertTrue(tick.get("d").startswith(f'M{label.get("x")} '))
@@ -300,7 +306,7 @@ class Profile(unittest.TestCase):
         folder = refresh.CARD_DIR
         compact = f"{folder}/activity-compact.svg"
         self.assertIn(
-            f'<picture><source media="(max-width: 700px)" srcset="{compact}">'
+            f'<picture><source media="{render.COMPACT_MEDIA}" srcset="{compact}">'
             f'<img src="{folder}/activity.svg" alt=',
             readme,
         )
@@ -346,7 +352,7 @@ class Profile(unittest.TestCase):
             for variant in ("", "-still"):
                 stem = f"project-1-{repo.split('/')[1].lower()}-compact{variant}"
                 project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
-                dot = project.find(f'.//{ns}circle[@cx="26"]')
+                dot = project.find(f'.//{ns}circle[@r="6"]')
                 self.assertEqual(dot.get("fill"), "#DEA584")
                 self.assertIsNone(dot.get("stroke"))
         snapshot["projects"][repo]["languages"] = {"Lua": 100}
@@ -354,7 +360,7 @@ class Profile(unittest.TestCase):
         for theme in ("light", "dark"):
             stem = f"project-1-{repo.split('/')[1].lower()}-compact"
             project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
-            dot = project.find(f'.//{ns}g[@class="{theme}-palette"]/{ns}circle[@cx="26"]')
+            dot = project.find(f'.//{ns}g[@class="{theme}-palette"]/{ns}circle[@r="6"]')
             legend = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
             self.assertEqual(dot.get("fill"), legend.find(f'.//{ns}rect[@x="40"]').get("fill"))
             self.assertIsNone(dot.get("stroke"))
@@ -419,8 +425,8 @@ class Profile(unittest.TestCase):
         readme = outputs["README.md"]
         self.assertIn(f'<source media="(prefers-reduced-motion: reduce)" srcset="{prefix}-still.svg">'.encode(), readme)
         self.assertIn(f'<img src="{prefix}.svg"'.encode(), readme)
-        compact_still = f'media="(max-width: 700px) and (prefers-reduced-motion: reduce)" srcset="{stem}-compact-still.svg"'
-        compact_moving = f'media="(max-width: 700px)" srcset="{stem}-compact.svg"'
+        compact_still = f'media="{render.COMPACT_MEDIA} and (prefers-reduced-motion: reduce)" srcset="{stem}-compact-still.svg"'
+        compact_moving = f'media="{render.COMPACT_MEDIA}" srcset="{stem}-compact.svg"'
         self.assertLess(readme.index(compact_still.encode()), readme.index(compact_moving.encode()))
         self.assertNotIn(b'@keyframes', outputs[f"{stem}-compact-still.svg"])
         snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
@@ -449,7 +455,7 @@ class Profile(unittest.TestCase):
                     image = svg.find(f".//{ns}image")
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
-                                         ("491", "66", "175", "136") if "-wide" in name else ("220", "128", "108", "74"))
+                                         ("491", "66", "179", "136") if "-wide" in name else ("210", "128", "108", "74"))
                         self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
                         self.assertIsNone(image.get("clip-path"))
                         self.assertTrue(image.get("href").startswith("data:image/png;base64,"))
