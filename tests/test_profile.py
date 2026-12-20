@@ -1,0 +1,430 @@
+"""Offline checks for the generated profile and its expandable project list."""
+
+import calendar
+import copy
+from datetime import date, timedelta
+from io import StringIO
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+import xml.etree.ElementTree as ET
+
+from scripts import refresh, render
+from scripts import collect as github
+from scripts.collect import CollectError, parse_contributions
+
+
+def calendar_fixture(days):
+    heading = sum(days.values())
+    parts = [f'<h2 id="js-contribution-activity-description">{heading} contributions in the last year</h2>',
+             '<table class="ContributionCalendar-grid"><tbody><tr>']
+    for i, (day, count) in enumerate(days.items()):
+        n = day.day
+        ending = "th" if 11 <= n <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        amount = "No" if not count else str(count)
+        word = "contribution" if count == 1 else "contributions"
+        parts.append(f'<td class="ContributionCalendar-day" id="day-{i}" data-date="{day}" data-level="4"></td>'
+                     f'<tool-tip for="day-{i}">{amount} {word} on {calendar.month_name[day.month]} {n}{ending}.</tool-tip>')
+    return "".join(parts) + "</tr></tbody></table>"
+
+
+class Sources(unittest.TestCase):
+    def test_calendar_keeps_exact_days_and_drops_week_padding(self):
+        start, end = date(2023, 3, 1), date(2024, 2, 29)
+        padding = start - timedelta(days=1)
+        days = {padding + timedelta(days=n): 0 for n in range((end-padding).days+1)}
+        days[padding], days[start], days[end] = 90, 1, 4
+        profile = parse_contributions(calendar_fixture(days), end)
+        self.assertEqual((profile["start"], profile["end"]), (start.isoformat(), end.isoformat()))
+        self.assertEqual(len(profile["days"]), 366)
+        self.assertEqual(sum(profile["days"]), 5)
+        self.assertEqual((profile["days"][0], profile["days"][-1]), (1, 4))
+        del days[start]
+        with self.assertRaises(CollectError):
+            parse_contributions(calendar_fixture(days), end)
+
+    def test_project_counts_do_not_reset_in_january(self):
+        slug = "example/older-project"
+        path = f"/repos/{slug}"
+        payloads = {
+            path: {"full_name": slug, "private": False, "archived": False,
+                   "topics": [], "created_at": "2022-01-01T00:00:00Z",
+                   "stargazers_count": 45, "forks_count": 8},
+            path + "/languages": {"Lua": 12},
+            path + "/releases?per_page=100&page=1": [
+                {"id": 10, "draft": False, "published_at": "2025-12-30T00:00:00Z"},
+                {"id": 11, "draft": False, "published_at": "2026-01-01T00:00:00Z"},
+            ],
+            path + "/releases/10/assets?per_page=100&page=1": [
+                {"id": 100, "state": "uploaded", "created_at": "2025-12-30T00:00:00Z", "download_count": 200}],
+            path + "/releases/11/assets?per_page=100&page=1": [
+                {"id": 101, "state": "uploaded", "created_at": "2026-01-01T00:00:00Z", "download_count": 3}],
+        }
+        def api(route, **kwargs):
+            return payloads[route], None
+        with patch.object(github, "_api_json", side_effect=api), patch.object(github, "_latest_release", return_value=None):
+            data = github._project(slug, date(2026, 1, 2))
+        self.assertEqual((data["stars"], data["forks"], data["downloads"]), (45, 8, 203))
+
+    def test_cleanup_recognizes_only_its_generated_files(self):
+        with tempfile.TemporaryDirectory(prefix=".profile-test-", dir=refresh.ROOT) as folder:
+            root = Path(folder)
+            generated = root / refresh.CARD_DIR
+            generated.mkdir(parents=True)
+            valid = generated / "project-1-old-dark.svg"
+            valid.write_bytes(refresh.CARD_MARKER + b"<svg/>")
+            unrelated = generated / "user-note.svg"
+            unrelated.write_bytes(b"<svg/>")
+            with patch.object(refresh, "ROOT", root):
+                self.assertEqual(set(refresh.obsolete_cards({})), {f"{refresh.CARD_DIR}/{valid.name}"})
+                self.assertEqual(refresh.obsolete_cards({f"{refresh.CARD_DIR}/{valid.name}": b""}), {})
+                valid.write_bytes(b"<svg/>")
+                with self.assertRaisesRegex(ValueError, "unrecognized SVG"):
+                    refresh.obsolete_cards({})
+                self.assertEqual(unrelated.read_bytes(), b"<svg/>")
+                self.assertTrue(valid.is_file())
+
+
+class LifetimeStats(unittest.TestCase):
+    def test_account_lifetime_includes_previous_year_and_deduplicates_repositories(self):
+        login = "fixture-owner"
+        first, today = "2025-12-05", date(2026, 1, 5)
+        old, fresh = "2025-12-12T12:00:00Z", "2026-01-04T12:00:00Z"
+
+        def repository(i, slug, stars=0):
+            owner, name = slug.split("/")
+            return {"id": i, "full_name": slug, "owner": {"login": owner}, "name": name,
+                    "private": False, "visibility": "public", "fork": False, "mirror_url": None,
+                    "stargazers_count": stars, "created_at": old}
+
+        primary = repository(11, f"{login}/existing", 2)
+        second = repository(12, f"{login}/other", 3)
+        external = repository(13, "fixture-org/public")
+        mirror = repository(14, "fixture-org/mirror")
+
+        def commit(char, repo, stamp):
+            return {"author": {"login": login}, "repository": repo, "sha": char * 40,
+                    "commit": {"author": {"date": stamp}}}
+
+        def item(i, repo, pr=False):
+            return {"id": i, "user": {"login": login}, "created_at": old,
+                    "repository_url": "https://api.github.com/repos/" + repo["full_name"],
+                    **({"pull_request": {}} if pr else {})}
+
+        def api(route, **kw):
+            parts = urlsplit(route)
+            query = parse_qs(parts.query)
+            self.assertIsNone(kw.get("token"))
+            if parts.path.endswith("/events/public"):
+                event = {"id": "41", "public": True, "actor": {"login": login}, "created_at": fresh,
+                         "type": "PushEvent", "repo": {"id": 13},
+                         "payload": {"head": "f" * 40, "ref": "refs/heads/main"}}
+                watch = {**event, "id": "42", "type": "WatchEvent", "repo": {"id": 99}}
+                return [event, watch], None
+            if parts.path == f"/users/{login}/repos":
+                return [primary, second], None
+            if parts.path == "/repos/fixture-org/public":
+                return external, None
+            if parts.path == "/search/commits":
+                self.assertEqual(query["q"], [f"author:{login} is:public author-date:{first}T00:00:00Z..{today}T23:59:59Z"])
+                items = [commit("a", primary, old), commit("b", primary, old),
+                         commit("b", mirror, old), commit("c", second, fresh)]
+            elif parts.path == "/search/issues":
+                pr = "is:pr" in query["q"][0]
+                self.assertTrue(query["q"][0].endswith(f"created:{first}..{today}"))
+                self.assertTrue(f"author:{login} is:public" in query["q"][0])
+                items = [item(101, external, pr=True)] if pr else [item(102, external), item(103, second)]
+            else:
+                self.fail(f"unexpected API call (lifetime stars do not fetch timestamps): {route}")
+            return {"total_count": len(items), "incomplete_results": False, "items": items}, None
+
+        with patch.object(github, "_api_json", side_effect=api) as api_calls:
+            activity, stats = github._activity_and_stats(
+                {"login": login, "created_at": first, "public_repos": 2}, None, today=today)
+        self.assertEqual(stats, {"start": first, "end": str(today), "stars": 5,
+                                 "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
+        self.assertEqual(sum(activity["days"]), 2)
+        self.assertEqual(sum(c.args[0] == "/repos/fixture-org/public" for c in api_calls.call_args_list), 1)
+
+    def test_search_caps_and_incomplete_results_do_not_fake_totals(self):
+        first, today = date(2025, 12, 5), date(2026, 1, 4)
+        limit = github._COMMIT_PAGES * github._PER_PAGE
+        with patch.object(github, "_search_page", return_value=(limit+1, [{}]*github._PER_PAGE)):
+            self.assertIsNone(github._unique_commits("fixture-owner", first, today))
+        row = {"user": {"login": "fixture-owner"}, "created_at": "2025-12-10T00:00:00Z",
+               "repository_url": "https://api.github.com/repos/fixture-org/public"}
+        proof = set()
+        with patch.object(github, "_search_page", return_value=(github._SEARCH_LIMIT,
+                          [{**row, "id": i+1} for i in range(github._PER_PAGE)])):
+            self.assertIsNone(github._authored_issues("fixture-owner", first, today,
+                                                      pull_requests=False, contribution_slugs=proof))
+        self.assertEqual(proof, {"fixture-org/public"})
+        for payload in ({"incomplete_results": True, "total_count": 0, "items": []},
+                        {"incomplete_results": False, "total_count": 1, "items": []}):
+            with patch.object(github, "_api_json", return_value=(payload, None)):
+                with self.assertRaises(CollectError):
+                    github._search_page("issues", "public fixture")
+
+    def test_rate_limit_retains_last_files(self):
+        with patch("sys.argv", ["refresh.py", "--refresh"]), patch("sys.stderr", new_callable=StringIO) as stderr:
+            with patch.object(refresh, "collect", side_effect=CollectError("GitHub returned HTTP 429")):
+                with patch.object(refresh, "atomic_write") as write:
+                    with self.assertRaises(SystemExit) as stopped:
+                        refresh.main()
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("HTTP 429", stderr.getvalue())
+        write.assert_not_called()
+
+
+class Profile(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = refresh.read_json(refresh.CONFIG)
+        cls.snapshot = refresh.read_json(refresh.SNAPSHOT)
+
+    def test_saved_outputs_are_current_and_inert(self):
+        files = refresh.outputs(self.config, self.snapshot)
+        self.assertEqual(refresh.outputs(self.config, self.snapshot), files)
+        self.assertIn("README.md", files)
+        for name, contents in files.items():
+            with self.subTest(path=name):
+                self.assertEqual((refresh.ROOT / name).read_bytes(), contents)
+                if name.endswith(".svg"):
+                    root = ET.fromstring(contents)
+                    self.assertTrue(root.tag.endswith("}svg"))
+                    self.assertTrue(contents.startswith(refresh.CARD_MARKER))
+                    self.assertFalse(any(
+                        el.tag.rsplit("}", 1)[-1] in {"script", "foreignObject"} for el in root.iter()
+                    ))
+
+    def test_only_stats_card_changes_when_public_stats_change(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        later = date.fromisoformat(self.snapshot["stats"]["end"]) + timedelta(days=40)
+        snapshot["stats"].update(end=str(later), stars=17, commits=3, prs=0,
+                                 issues=None, contributed_to=2)
+        baseline = refresh.outputs(self.config, self.snapshot)
+        changed = refresh.outputs(self.config, snapshot)
+        stats_files = {f"assets/generated/stats-{theme}.svg" for theme in ("light", "dark")}
+        self.assertEqual(changed.keys(), baseline.keys())
+        for path, contents in baseline.items():
+            if path not in stats_files | {"README.md"}:
+                self.assertEqual(contents, changed[path], path)
+        for path in stats_files:
+            svg = ET.fromstring(changed[path])
+            labels = [node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")]
+            expected = ["Stars", "Commits", "PRs", "Issues", "Contributed to"]
+            self.assertEqual([label for label in labels if label in expected], expected)
+            self.assertTrue({"17", "3", "0", "Unavailable", "\u22652"}.issubset(labels))
+            self.assertFalse(any("YTD" in label or "UTC" in label for label in labels))
+        self.assertIn(b"at least 2", changed["README.md"])
+        self.assertIn(b"Unavailable", changed["README.md"])
+        self.assertIn(f"All-time public GitHub stats, {self.snapshot['account']['created_at']} through {later} UTC".encode(),
+                      changed["README.md"])
+
+    def test_calendar_year_drops_previous_and_does_not_plot_future_months(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        as_of = date(2027, 3, 15)
+        first = as_of - timedelta(days=364)
+        january = date(as_of.year, 1, 1)
+        days = [0]*365
+        days[(january-first).days-1] = 90
+        days[(january-first).days] = 2
+        days[(date(2027, 3, 1)-first).days] = 3
+        snapshot["contributions"] = {"start": first.isoformat(), "end": as_of.isoformat(), "days": days}
+        snapshot["activity"]["end"] = as_of.isoformat()
+        out = refresh.outputs(self.config, snapshot)
+        self.assertEqual(out["assets/generated/stats-dark.svg"],
+                         refresh.outputs(self.config, self.snapshot)["assets/generated/stats-dark.svg"])
+        activity = ET.fromstring(out["assets/generated/activity-dark.svg"])
+        ns = "{http://www.w3.org/2000/svg}"
+        description = activity.find(ns + "desc").text
+        self.assertIn("5 contributions in 2027", description)
+        self.assertIn("2027-01-01 through 2027-03-15 UTC", description)
+        self.assertIn("2027-01: 2, 2027-02: 0, 2027-03: 3", description)
+        self.assertIn(snapshot["account"]["created_at"], description)
+        self.assertNotIn("2027-04:", description)
+        self.assertNotIn("2026-12:", description)
+        path = activity.find(f'.//{ns}path[@class="contributions-line"]').get("d")
+        x = [float(point.split()[0]) for point in path[1:].split("L")]
+        self.assertEqual(len(x), 3)  # Jan, Feb, Mar only; April through December stay blank.
+        axis = next(node.get("d") for node in activity.findall(f"{ns}g/{ns}path")
+                    if node.get("d", "").startswith(f"M{x[0]:g} ") and "H" in node.get("d", ""))
+        rail_end = float(axis.split("H", 1)[1].split("V", 1)[0])
+        self.assertAlmostEqual((x[-1] - x[0]) / (rail_end - x[0]), 2/11, places=5)
+
+    def test_calendar_month_ticks_are_centered_and_even_in_both_sizes(self):
+        files = refresh.outputs(self.config, self.snapshot)
+        ns = "{http://www.w3.org/2000/svg}"
+        for theme in ("light", "dark"):
+            for name in ("activity", "activity-compact"):
+                svg = ET.fromstring(files[f"assets/generated/{name}-{theme}.svg"])
+                if self.snapshot["contributions"] is None:
+                    self.assertFalse(svg.findall(f'.//{ns}text[@class="month-label"]'))
+                    continue
+                labels = svg.findall(f'.//{ns}text[@class="month-label"]')
+                ticks = svg.findall(f'.//{ns}path[@class="month-tick"]')
+                self.assertEqual([x.text for x in labels], "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())
+                self.assertEqual(len(ticks), 12)
+                coords = [float(x.get("x")) for x in labels]
+                step = (coords[-1]-coords[0]) / 11
+                self.assertGreater(step, 24)
+                for i, (label, tick) in enumerate(zip(labels, ticks)):
+                    self.assertEqual(label.get("text-anchor"), "middle")
+                    self.assertTrue(tick.get("d").startswith(f'M{label.get("x")} '))
+                    self.assertAlmostEqual(coords[i], coords[0]+i*step, delta=.01)
+
+    def test_all_language_marks_use_one_github_linguist_palette(self):
+        config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
+        repo = config["projects"][0]["repo"]
+        snapshot["projects"][repo].update(
+            languages={"Rust": 400, "Lua": 300, "Python": 200, "Fixture": 100}, archived=False,
+        )
+        out = refresh.outputs(config, snapshot)
+        ns = "{http://www.w3.org/2000/svg}"
+        for theme, neutral in (("dark", "#A9B2BD"), ("light", "#574943")):
+            svg = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            sectors = svg.findall(f'.//{ns}path[@class="language-share"]')
+            swatches = svg.findall(f'.//{ns}rect[@x="40"]')
+            palette = render.PALETTES[theme]
+            native = {"Rust": "#DEA584", "Lua": "#000080", "Python": "#3572A5"}
+            lua = render._language_color("Lua", native, palette)
+            canonical = {render._language_color(name, native, palette) for name in native}
+            self.assertEqual({x.get("fill") for x in sectors}, canonical | {neutral})
+            if theme == "dark":
+                self.assertNotEqual(lua, "#000080")
+                self.assertGreaterEqual(render._contrast(lua, palette["paper"]), 3)
+            else:
+                self.assertEqual(lua, "#000080")
+            self.assertEqual([x.get("fill") for x in sectors], [x.get("fill") for x in swatches])
+            for element in sectors + swatches:
+                if element.get("fill") == lua:
+                    self.assertIsNone(element.get("stroke"))
+            for variant in ("", "-still"):
+                stem = f"project-1-{repo.split('/')[1].lower()}{variant}"
+                project = ET.fromstring(out[f"assets/generated/{stem}-{theme}.svg"])
+                dot = project.find(f'.//{ns}circle[@cx="26"]')
+                self.assertEqual(dot.get("fill"), "#DEA584")
+                self.assertIsNone(dot.get("stroke"))
+        snapshot["projects"][repo]["languages"] = {"Lua": 100}
+        out = refresh.outputs(config, snapshot)
+        for theme in ("light", "dark"):
+            stem = f"project-1-{repo.split('/')[1].lower()}"
+            project = ET.fromstring(out[f"assets/generated/{stem}-{theme}.svg"])
+            dot = project.find(f'.//{ns}circle[@cx="26"]')
+            legend = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            self.assertEqual(dot.get("fill"), legend.find(f'.//{ns}rect[@x="40"]').get("fill"))
+            self.assertIsNone(dot.get("stroke"))
+
+    def test_logo_and_donut_share_width_and_center_without_recoloring_the_logo(self):
+        config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
+        repo = config["projects"][0]["repo"]
+        snapshot["projects"][repo]["languages"] = {"Lua": 100}
+        out = refresh.outputs(config, snapshot)
+        ns = "{http://www.w3.org/2000/svg}"
+        for theme, mark_color in (("dark", "white"), ("light", "black")):
+            stats = ET.fromstring(out[f"assets/generated/stats-{theme}.svg"])
+            mark = stats.find(f'.//{ns}svg[@viewBox="0 0 98 96"]')
+            source = ET.parse(refresh.ROOT / f"assets/source/github-mark-{theme}.svg").getroot()
+            self.assertEqual(mark.find(ns+"path").get("d"), source.find(".//"+ns+"path").get("d"))
+            self.assertEqual(mark.find(ns+"path").get("fill"), mark_color)
+            chart = ET.fromstring(out[f"assets/generated/languages-{theme}.svg"])
+            ring = chart.find(f'.//{ns}circle[@class="language-share"]')
+            width = float(mark.get("width"))
+            height = float(mark.get("height"))
+            self.assertEqual(width, 2*float(ring.get("r"))+float(ring.get("stroke-width")))
+            self.assertAlmostEqual(height/width, 96/98, places=5)
+            self.assertEqual(float(mark.get("x"))+width/2, float(ring.get("cx")))
+            painted_middle = float(mark.get("y")) + width*94.926/98/2
+            self.assertAlmostEqual(painted_middle, float(ring.get("cy")), places=3)
+            self.assertEqual(ring.get("stroke"), render._language_color("Lua", {"Lua": "#000080"}, render.PALETTES[theme]))
+            self.assertEqual(len(chart.findall(f'.//{ns}circle')), 1)  # No Lua halo in a one-language wheel.
+
+    def test_unavailable_project_is_not_listed(self):
+        config = copy.deepcopy(self.config)
+        sample = dict(config["projects"][0])
+        sample["repo"] = config["account"] + "/unavailable-fixture"
+        sample["title"] = "Unavailable fixture"
+        config["projects"].append(sample)
+        output = refresh.outputs(config, self.snapshot)
+        self.assertNotIn(b"unavailable-fixture", output["README.md"])
+        self.assertNotIn(b"Unavailable fixture", b"".join(output.values()))
+        self.assertFalse(any("unavailable-fixture" in path for path in output))
+
+    def test_verified_project_badges_and_static_motion_fallback(self):
+        config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
+        source = config["projects"][0]
+        repo = source["repo"]
+        snapshot["projects"][repo].update(topics=["factorio"], downloads=0, archived=False)
+        source["tags"] = ["factorio", "unverified-fixture-topic"]
+        prefix = "assets/generated/project-1-" + repo.split("/")[1].lower()
+        outputs = refresh.outputs(config, snapshot)
+        for theme in ("light", "dark"):
+            moving = outputs[f"{prefix}-{theme}.svg"]
+            still = outputs[f"{prefix}-still-{theme}.svg"]
+            self.assertIn(b'translateX(-99.00px)', moving)
+            self.assertIn(b'4.95s linear infinite', moving)
+            self.assertIn(b'prefers-reduced-motion: reduce', moving)
+            style_lines = [line for line in moving.splitlines(keepends=True) if line.startswith(b"<style>")]
+            self.assertEqual(len(style_lines), 1)
+            self.assertEqual(moving.replace(style_lines[0], b"", 1), still)
+            self.assertIn(b'class="repo-metric-download"', still)
+            self.assertIn(b'published release assets: 0</title>', still)
+            labels = ET.fromstring(still).iter("{http://www.w3.org/2000/svg}text")
+            self.assertFalse(any("YTD" in label.text or "UTC" in label.text for label in labels if label.text))
+            self.assertIn(b'>factorio</text>', still)
+            self.assertNotIn(b'unverified-fixture-topic', still)
+        readme = outputs["README.md"]
+        self.assertIn(f'<source media="(prefers-reduced-motion: reduce)" srcset="{prefix}-still-light.svg">'.encode(), readme)
+        self.assertIn(f'<img src="{prefix}-still-light.svg" width="414"'.encode(), readme)
+        snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
+        archived = refresh.outputs(config, snapshot)
+        self.assertNotIn(f"{prefix}-still-dark.svg", archived)
+        self.assertNotIn(b'<style>', archived[f"{prefix}-dark.svg"])
+        self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}-dark.svg"])
+        self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}-dark.svg"])
+
+    def test_native_card_aspects_and_thumbnail_boundary(self):
+        files = refresh.outputs(self.config, self.snapshot)
+        ns = "{http://www.w3.org/2000/svg}"
+        root = refresh.CARD_DIR
+        projects = [name for name in files if name.startswith(f"{root}/project-") and name.endswith("-dark.svg")]
+        self.assertTrue(projects)
+        for name, dimensions in [(n, ("420", "200")) for n in projects] + [
+            (f"{root}/activity-dark.svg", ("700", "200")),
+            (f"{root}/activity-compact-dark.svg", ("348", "234")),
+            (f"{root}/stats-dark.svg", ("348", "200")),
+            (f"{root}/languages-dark.svg", ("348", "200")),
+        ]:
+            with self.subTest(path=name):
+                svg = ET.fromstring(files[name])
+                self.assertEqual((svg.get("width"), svg.get("height")), dimensions)
+                if name in projects:
+                    image = svg.find(f".//{ns}image")
+                    if image is not None:
+                        self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
+                                         ("262", "124", "158", "76"))
+                        self.assertEqual(image.get("clip-path"), "url(#thumbnail)")
+
+    def test_future_second_project_has_its_own_link_and_card(self):
+        config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
+        project = dict(config["projects"][0])
+        if project["repo"] not in snapshot["projects"]:
+            self.skipTest("the primary project is not present in the saved public snapshot")
+        data = copy.deepcopy(snapshot["projects"][project["repo"]])
+        data["latest_release"] = None
+        project["repo"] = config["account"] + "/project-layout-fixture"
+        project["title"] = "Layout fixture"
+        config["projects"].append(project)
+        snapshot["projects"][project["repo"]] = data
+        output = refresh.outputs(config, snapshot)
+        readme = output["README.md"]
+        self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
+        self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
+        markers = (b"## <sub>Activity</sub>", b"activity-light.svg", b"stats-light.svg",
+                   b"languages-light.svg", b"## <sub>Projects</sub>", b"project-1-")
+        offsets = [readme.index(marker) for marker in markers]
+        self.assertEqual(offsets, sorted(set(offsets)))
+        for theme in ("light", "dark"):
+            self.assertTrue(any("project-layout-fixture" in p and p.endswith(f"-{theme}.svg") for p in output))

@@ -1,0 +1,14 @@
+{
+  "account": "apextalyn",
+  "intro": "Tools and mods for games.",
+  "projects": [
+    {
+      "repo": "apextalyn/aether-architect",
+      "title": "Aether Architect",
+      "summary": "Plan production in Factorio and generate factory blueprints from target rates.",
+      "tags": ["factorio", "blueprints"],
+      "image": "assets/source/aether-architect-thumb.webp",
+      "image_alt": "Factorio Sandbox layout for a target of 120 electronic circuits per minute. Game assets by Wube Software."
+    }
+  ]
+}
