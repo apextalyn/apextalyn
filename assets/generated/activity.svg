@@ -2,10 +2,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="700" height="200" viewBox="0 0 700 200" role="img" aria-labelledby="card-title card-description">
 <title id="card-title">apextalyn profile</title>
 <desc id="card-description">apextalyn. 46 contributions in 2026. Currently 2 public repositories. Joined GitHub on 2025-12-05. GitHub contribution calendar for 2026, 2026-01-01 through 2026-12-20 UTC. Future months are not plotted, and the latest month may be partial. Dated monthly totals: 2026-01: 0, 2026-02: 0, 2026-03: 0, 2026-04: 0, 2026-05: 0, 2026-06: 0, 2026-07: 0, 2026-08: 0, 2026-09: 0, 2026-10: 0, 2026-11: 2, 2026-12: 44.</desc>
-<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#CC7D5E;}.light-palette{display:none}.dark-palette{display:inline}}</style>
+<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#DB8966;}.light-palette{display:none}.dark-palette{display:inline}}</style>
 <rect x="0" y="0" width="700" height="200" rx="5" fill="var(--paper,#FFFAF7)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
-<text x="30" y="40" font-size="22" fill="var(--accent_ink,#8C432E)">apextalyn</text>
+<text x="30" y="40" font-size="22" fill="var(--accent_ink,#A14C32)">apextalyn</text>
 <svg x="30" y="70" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h3l2-4 3 8 2-4h3" fill="none" stroke="var(--muted,#574943)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <text x="51" y="84" font-size="14" fill="var(--muted,#574943)">46 contributions in 2026</text>
 <svg x="30" y="98" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h8.5v9H3V2.5Zm0 7h8.5M5 11.5v2l2-1.3 2 1.3v-2" fill="none" stroke="var(--muted,#574943)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -34,8 +34,8 @@
 <text x="654" y="65.2222" font-size="10" fill="var(--muted,#574943)">40</text>
 <path d="M645 50.00h5" stroke="var(--rule,#D9CDC6)"/>
 <text x="654" y="53" font-size="10" fill="var(--muted,#574943)">45</text>
-<path class="contributions-area" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.111L645.000 52.444V160H265.000Z" fill="#CC7D5E"/>
-<path class="contributions-line" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.111L645.000 52.444" fill="none" stroke="var(--accent_ink,#8C432E)" stroke-width="1"/>
+<path class="contributions-area" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.111L645.000 52.444V160H265.000Z" fill="#DB8966"/>
+<path class="contributions-line" d="M265.000 160.000L299.545 160.000L334.091 160.000L368.636 160.000L403.182 160.000L437.727 160.000L472.273 160.000L506.818 160.000L541.364 160.000L575.909 160.000L610.455 155.111L645.000 52.444" fill="none" stroke="var(--accent_ink,#A14C32)" stroke-width="1"/>
 <path class="month-tick" d="M265.00 160v5" stroke="var(--rule,#D9CDC6)"/>
 <text class="month-label" x="265.00" y="176" font-size="10" fill="var(--muted,#574943)" text-anchor="middle">Jan</text>
 <path class="month-tick" d="M299.55 160v5" stroke="var(--rule,#D9CDC6)"/>

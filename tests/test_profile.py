@@ -216,7 +216,7 @@ class Profile(unittest.TestCase):
             labels = [node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")]
             expected = ["Stars", "Commits", "PRs", "Issues", "Contributed to"]
             self.assertEqual([label for label in labels if label in expected], expected)
-            self.assertTrue({"17", "3", "0", "Unavailable", "\u22652"}.issubset(labels))
+            self.assertTrue({"17", "3", "0", "Unavailable", "2"}.issubset(labels))
             self.assertFalse(any("YTD" in label or "UTC" in label for label in labels))
         self.assertIn(b"at least 2", changed["README.md"])
         self.assertIn(b"Unavailable", changed["README.md"])

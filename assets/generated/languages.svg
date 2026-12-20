@@ -2,10 +2,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="348" height="200" viewBox="0 0 348 200" role="img" aria-labelledby="card-title card-description">
 <title id="card-title">Top Languages</title>
 <desc id="card-description">Source bytes in 1 of 1 featured public repositories with data. Lua: 91.7% (1,216,174 bytes); Python: 8.3% (110,262 bytes)</desc>
-<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#CC7D5E;}.light-palette{display:none}.dark-palette{display:inline}}</style>
+<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#DB8966;}.light-palette{display:none}.dark-palette{display:inline}}</style>
 <rect x="0" y="0" width="348" height="200" rx="5" fill="var(--paper,#FFFAF7)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
-<text x="30" y="40" font-size="22" fill="var(--accent_ink,#8C432E)">Top Languages</text>
+<text x="30" y="40" font-size="22" fill="var(--accent_ink,#A14C32)">Top Languages</text>
 <g class="light-palette"><path class="language-share" d="M268.0000 64.0000A44 44 0 1 1 246.0495 69.8663L255.0293 85.4665A26 26 0 1 0 268.0000 82.0000Z" fill="#000080"/><rect x="40" y="58" width="14" height="14" fill="#000080"/><text x="57" y="70" font-size="14" fill="#574943">Lua 91.7%</text><path class="language-share" d="M246.0495 69.8663A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 255.0293 85.4665Z" fill="#3572A5" stroke="#FFFAF7" stroke-width="1.000" stroke-linejoin="round"/><rect x="40" y="83.2" width="14" height="14" fill="#3572A5"/><text x="57" y="95.2" font-size="14" fill="#574943">Python 8.3%</text></g><g class="dark-palette"><path class="language-share" d="M268.0000 64.0000A44 44 0 1 1 246.0495 69.8663L255.0293 85.4665A26 26 0 1 0 268.0000 82.0000Z" fill="#5757AB"/><rect x="40" y="58" width="14" height="14" fill="#5757AB"/><text x="57" y="70" font-size="14" fill="#A9B2BD">Lua 91.7%</text><path class="language-share" d="M246.0495 69.8663A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 255.0293 85.4665Z" fill="#3572A5" stroke="#0D1117" stroke-width="1.000" stroke-linejoin="round"/><rect x="40" y="83.2" width="14" height="14" fill="#3572A5"/><text x="57" y="95.2" font-size="14" fill="#A9B2BD">Python 8.3%</text></g>
 </g>
 <rect x="0.5" y="0.5" width="347" height="199" rx="5" fill="none" stroke="var(--rule,#D9CDC6)"/>

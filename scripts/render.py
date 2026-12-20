@@ -32,12 +32,12 @@ PALETTES = {
     "dark": {
         "paper": "#0D1117", "ink": "#F3F4F7", "muted": "#A9B2BD",
         "rule": "#3B4652", "track": "#212A34", "chip": "#261912",
-        "accent": "#CC7D5E", "accent_ink": "#CC7D5E",
+        "accent": "#DB8966", "accent_ink": "#DB8966",
     },
     "light": {
         "paper": "#FFFAF7", "ink": "#230500", "muted": "#574943",
         "rule": "#D9CDC6", "track": "#EEE3DD", "chip": "#F6E5DD",
-        "accent": "#CC7D5E", "accent_ink": "#8C432E",
+        "accent": "#DB8966", "accent_ink": "#A14C32",
     },
 }
 # SVG images inherit the GitHub page's color-scheme, including manually selected themes.
@@ -552,10 +552,8 @@ def _stats_card(rows: list[tuple[str, int | None, str]], description: str, mark:
         y = 74+ROW_GAP*i
         size = 11 if number is None else 14
         value = _stats_value(number)
-        if label == "Contributed to" and number is not None:
-            value = "≥" + value
         if number is not None and _width(value, size) > 54:
-            value = ("≥" if label == "Contributed to" else "") + _metric_value(number)
+            value = _metric_value(number)
         body.extend([
             _icon(icon, CARD_PAD, y-14, theme["muted"], 16),
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
