@@ -480,11 +480,23 @@ class Profile(unittest.TestCase):
         moving = outputs[f"{prefix}.svg"]
         still = outputs[f"{prefix}-still.svg"]
         self.assertRegex(moving, rb'<text [^>]+font-size="12"[^>]*>Active</text>')
-        self.assertIn(b'prefers-reduced-motion: no-preference', moving)
-        self.assertIn(b'<animateTransform', moving)
-        motion_markup = (b'<animateTransform', b'class="sheen"')
-        self.assertEqual(b"".join(line for line in moving.splitlines(keepends=True)
-                                  if not any(marker in line for marker in motion_markup)), still)
+        ns = "{http://www.w3.org/2000/svg}"
+        for variant in ("wide", "compact"):
+            animated = ET.fromstring(outputs[f"{stem}-{variant}.svg"])
+            static = ET.fromstring(outputs[f"{stem}-{variant}-still.svg"])
+            width = int(animated.get("width"))
+            step = width / max(1, width // 112)
+            self.assertIn(f"translateX(-{step:g}px)", ET.tostring(animated, encoding="unicode"))
+            self.assertIsNotNone(animated.find(f".//{ns}animateTransform"))
+            self.assertIn("prefers-reduced-motion: no-preference", ET.tostring(animated, encoding="unicode"))
+            stripe = animated.find(f".//{ns}g[@clip-path='url(#status-stripe)']")
+            labels = stripe.find(f"{ns}g[@class='status-labels']")
+            del labels.attrib["class"]
+            for parent in (stripe, labels):
+                for child in list(parent):
+                    if child.tag in {f"{ns}style", f"{ns}defs"} or child.get("class") in {"sheen", "status-seam"}:
+                        parent.remove(child)
+            self.assertEqual(ET.tostring(animated), ET.tostring(static))
         self.assertIn(b'class="repo-metric-download"', still)
         self.assertIn(b'published release assets: 0</title>', still)
         labels = ET.fromstring(still).iter("{http://www.w3.org/2000/svg}text")

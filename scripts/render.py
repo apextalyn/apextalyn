@@ -241,19 +241,35 @@ def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]
     band, ink = (theme["track"], theme["muted"]) if archived else (theme["chip"], theme["accent_ink"])
     repeats = max(1, width//112)
     step = width/repeats
+    moving = motion and not archived
     items = [_rect(0, 0, width, STATUS_HEIGHT, band)]
     items.append('<g clip-path="url(#status-stripe)" aria-hidden="true">')
-    if motion and not archived:
+    if moving:
         items.extend([
             _sheen(0, width),
             f'<rect class="sheen" display="none" width="{width}" height="{STATUS_HEIGHT}" '
             'fill="url(#sheen)" opacity="0.16"/>',
+            '<style>@media (prefers-reduced-motion: no-preference){'
+            '.status-labels{animation:status-scroll 3s linear infinite}'
+            '.status-seam{display:inline}}'
+            f'@keyframes status-scroll{{to{{transform:translateX(-{step:g}px)}}}}</style>',
         ])
-    items.append('<g text-anchor="middle">')
+    labels_class = ' class="status-labels"' if moving else ""
+    items.append(f'<g{labels_class} text-anchor="middle">')
+    if moving:
+        items.append(f'<circle class="status-seam" display="none" cx="0" cy="12" r="1.25" fill="{ink}"/>')
     for i in range(repeats):
         items.append(_text((i+0.5)*step, 16, label, 12, ink, bold=True))
         if i < repeats-1:
             items.append(f'<circle cx="{(i+1)*step:g}" cy="12" r="1.25" fill="{ink}"/>')
+    if moving:
+        items.extend([
+            '<g class="status-seam" display="none">',
+            f'<circle cx="{width}" cy="12" r="1.25" fill="{ink}"/>',
+            _text(width+step/2, 16, label, 12, ink, bold=True),
+            f'<circle cx="{width+step:g}" cy="12" r="1.25" fill="{ink}"/>',
+            '</g>',
+        ])
     items.extend(["</g>", "</g>"])
     return items
 

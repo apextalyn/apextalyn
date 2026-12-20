@@ -76,7 +76,8 @@ reduced-motion preference selects still versions. Archived projects and local
 PNG previews are still. The SVGs use the page's color scheme, and the compact
 Activity layout is selected independently based on viewport width. The same
 highlight sweeps over the active project ribbon, the Activity curve and both
-donut charts on a nine-second loop when the viewer allows motion.
+donut charts on a nine-second loop when the viewer allows motion. The active
+project ribbon labels scroll left independently of the highlight.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.

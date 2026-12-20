@@ -11,7 +11,9 @@
 <g clip-path="url(#status-stripe)" aria-hidden="true">
 <style>@media (prefers-reduced-motion: no-preference){.sheen{display:inline}}</style><defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="0" x2="224" y1="0" y2="0" gradientTransform="translate(-225 0)"><stop offset="0" stop-color="#FFF2DC" stop-opacity="0"/><stop offset="0.5" stop-color="#FFF2DC" stop-opacity="1"/><stop offset="1" stop-color="#FFF2DC" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-225 0;-225 0;701 0;701 0" keyTimes="0;0.12;0.54;1" dur="9s" repeatCount="indefinite"/></linearGradient></defs>
 <rect class="sheen" display="none" width="700" height="24" fill="url(#sheen)" opacity="0.16"/>
-<g text-anchor="middle">
+<style>@media (prefers-reduced-motion: no-preference){.status-labels{animation:status-scroll 3s linear infinite}.status-seam{display:inline}}@keyframes status-scroll{to{transform:translateX(-116.667px)}}</style>
+<g class="status-labels" text-anchor="middle">
+<circle class="status-seam" display="none" cx="0" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
 <text x="58.3333" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
 <circle cx="116.667" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
 <text x="175" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
@@ -23,6 +25,11 @@
 <text x="525" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
 <circle cx="583.333" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
 <text x="641.667" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<g class="status-seam" display="none">
+<circle cx="700" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+<text x="758.333" y="16" font-size="12" fill="var(--accent_ink,#A14C32)" font-weight="600">Active</text>
+<circle cx="816.667" cy="12" r="1.25" fill="var(--accent_ink,#A14C32)"/>
+</g>
 </g>
 </g>
 <g class="repo-metric-download"><title>Downloads of currently available published release assets: 51</title>
