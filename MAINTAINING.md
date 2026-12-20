@@ -46,8 +46,8 @@ requires separate access, so the public cards do not show views or watchers.
 The repo's public topics provide the badges. If configuration selects topics,
 only matching public topics are shown; otherwise the card picks from verified
 topics up to its layout limit. The card footer shows the primary language by
-source bytes and the latest verified release when available. The ACTIVE ribbon
-repeats every 4.95 seconds. The system's
+source bytes and the latest verified release when available. The Active ribbon
+repeats every seven seconds. The system's
 reduced-motion preference selects a still version. Archived projects and local
 PNG previews are still. The SVGs use the page's color scheme, and the compact
 Activity layout is selected independently based on viewport width.

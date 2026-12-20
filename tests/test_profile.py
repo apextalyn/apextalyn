@@ -411,8 +411,9 @@ class Profile(unittest.TestCase):
         outputs = refresh.outputs(config, snapshot)
         moving = outputs[f"{prefix}.svg"]
         still = outputs[f"{prefix}-still.svg"]
-        self.assertIn(b'translateX(-99.00px)', moving)
-        self.assertIn(b'4.95s linear infinite', moving)
+        self.assertIn(b'translateX(-112px)', moving)
+        self.assertIn(b'7s linear infinite', moving)
+        self.assertIn(b'>Active</text>', moving)
         self.assertIn(b'prefers-reduced-motion: reduce', moving)
         animation = next(line for line in moving.splitlines(keepends=True) if b'@keyframes' in line)
         self.assertEqual(moving.replace(animation, b"", 1), still)

@@ -23,6 +23,7 @@ PAIR_GRAPHIC_SIZE = 88
 PAIR_GRAPHIC_CENTER = (PAIR_CARD_WIDTH-80, 108)
 CARD_PAD = 30
 CARD_RADIUS = 6
+STATUS_HEIGHT = 24
 ROW_GAP = 25.2
 HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
@@ -64,13 +65,6 @@ ICONS = {
     "clock": "M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM8 4.5V8l2.5 1.5",
     "calendar": "M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 7h10",
     "activity": "M1.5 8h3l2-4 3 8 2-4h3",
-}
-PIXELS = {
-    "A": (14, 17, 17, 31, 17, 17, 17), "C": (15, 16, 16, 16, 16, 16, 15),
-    "T": (31, 4, 4, 4, 4, 4, 4), "I": (14, 4, 4, 4, 4, 4, 14),
-    "V": (17, 17, 17, 17, 17, 10, 4), "E": (31, 16, 16, 30, 16, 16, 31),
-    "R": (30, 17, 17, 30, 20, 18, 17), "H": (17, 17, 17, 31, 17, 17, 17),
-    "D": (30, 17, 17, 17, 17, 17, 30), "·": (0, 0, 0, 4, 4, 0, 0),
 }
 
 
@@ -273,38 +267,27 @@ def _icon(name: str, x: float, y: float, color: str, size: int = 14) -> str:
 
 
 def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]:
-    label = "ARCHIVED" if archived else "ACTIVE"
-    unit, advance = 2, 11
-    stripe_height = 24
-    step = 120 if archived else 99
-    glyphs = [(i*advance, letter) for i, letter in enumerate(label)]
-    glyphs.append((step-21, "·"))
-    pixels = []
-    # Paint one overrun period on both sides so translating by one period is seamless.
-    for repeat in range(-1, int(width/step)+3):
-        x = 10+repeat*step
-        for offset, letter in glyphs:
-            for row, bits in enumerate(PIXELS[letter]):
-                for column in range(5):
-                    if bits & 1 << (4-column):
-                        px, py = x+offset+unit*column, (stripe_height-7*unit)/2+unit*row
-                        pixels.append(f"M{px:g} {py:g}h{unit}v{unit}h-{unit}z")
-    band = theme["muted"] if archived else theme["accent"]
-    ink = theme["paper"] if archived else "#230500"
-    items = [_rect(0, 0, width, stripe_height, band)]
+    label = "Archived" if archived else "Active"
+    band, ink = (theme["track"], theme["muted"]) if archived else (theme["chip"], theme["accent_ink"])
+    step = 112
+    items = [_rect(0, 0, width, STATUS_HEIGHT, band)]
     if motion and not archived:
         items.append(
             "<style>"
-            f"@keyframes status-travel{{from{{transform:translateX(0px)}}to{{transform:translateX(-{step:.2f}px)}}}}"
-            ".status-pixels{animation:status-travel 4.95s linear infinite}"
-            "@media (prefers-reduced-motion: reduce){.status-pixels{animation:none}}"
+            f"@keyframes status-travel{{to{{transform:translateX(-{step}px)}}}}"
+            ".status-labels{animation:status-travel 7s linear infinite}"
+            "@media (prefers-reduced-motion: reduce){.status-labels{animation:none}}"
             "</style>"
         )
     items.extend([
         '<g clip-path="url(#status-stripe)" aria-hidden="true">',
-        f'<path class="status-pixels" fill="{ink}" d="' + "".join(pixels) + '"/>',
-        "</g>",
+        '<g class="status-labels" text-anchor="middle">',
     ])
+    # Render one extra repeat beyond the visible right edge for the animation.
+    for x in range(0, width+step, step):
+        items.append(_text(x+step/4, 16, label, 11, ink, bold=True))
+        items.append(f'<circle cx="{x+3*step/4:g}" cy="12" r="1.25" fill="{ink}"/>')
+    items.extend(["</g>", "</g>"])
     return items
 
 
@@ -342,7 +325,7 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
     photo_w = width - CARD_PAD - photo_x
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="{CARD_RADIUS}"/></clipPath>'
-        f'<clipPath id="status-stripe"><rect width="{width}" height="24"/></clipPath>'
+        f'<clipPath id="status-stripe"><rect width="{width}" height="{STATUS_HEIGHT}"/></clipPath>'
         f'<clipPath id="thumbnail"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" rx="6"/>'
         '</clipPath></defs>',
         '<g clip-path="url(#tile)">',
