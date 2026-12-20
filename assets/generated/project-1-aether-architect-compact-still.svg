@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="348" height="234" viewBox="0 0 348 234" role="img" aria-labelledby="card-title card-description">
 <title id="card-title">Aether Architect</title>
 <desc id="card-description">Aether Architect. Plan production in Factorio and generate factory blueprints from target rates. Public repository totals: Stars: 2 (currently retained stars); Forks: 0 (current GitHub fork count); Downloads: 51 (currently available uploaded assets on published public GitHub releases). Not archived on GitHub. Topics: factorio, blueprints. Primary language by source bytes: Lua. Latest release: v0.7.1. Aether Architect logo with factory machines drawn on a blue blueprint.</desc>
-<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#DB8966;}.light-palette{display:none}.dark-palette{display:inline}}</style>
+<style>@media (prefers-color-scheme: dark){svg{--paper:#0D1117;--ink:#F3F4F7;--muted:#A9B2BD;--rule:#3B4652;--track:#212A34;--chip:#261912;--accent_ink:#DB8966;--clay:#DB8966;--sage:#9FB3A2;--ochre:#C7A16B;--rose:#BE92A0;--slate:#8FA6BC;}}</style>
 <rect x="0" y="0" width="348" height="234" rx="6" fill="var(--paper,#FFFAF7)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
 <defs><clipPath id="tile"><rect width="348" height="234" rx="6"/></clipPath><clipPath id="status-stripe"><rect width="348" height="24"/></clipPath><clipPath id="thumbnail"><rect x="210" y="119" width="108" height="74" rx="6"/></clipPath></defs>
@@ -44,7 +44,7 @@
 <rect x="97" y="139" width="73" height="20" rx="10" fill="var(--chip,#F6E5DD)"/>
 <text x="133.5" y="153" text-anchor="middle" font-size="11" fill="var(--accent_ink,#A14C32)">blueprints</text>
 </g>
-<g class="light-palette"><circle cx="36" cy="208" r="6" fill="#000080"/></g><g class="dark-palette"><circle cx="36" cy="208" r="6" fill="#5757AB"/></g>
+<circle cx="36" cy="208" r="6" fill="var(--clay,#A65740)"/>
 <text x="48" y="212" font-size="12" fill="var(--muted,#574943)">Lua</text>
 <text x="86.88" y="212" font-size="12" fill="var(--muted,#574943)">Release v0.7.1</text>
 </g>

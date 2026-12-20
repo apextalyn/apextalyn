@@ -323,7 +323,7 @@ class Profile(unittest.TestCase):
                     self.assertIn(f"--paper:{render.PALETTES['dark']['paper']};", css)
                     self.assertEqual(svg.find(f"{ns}rect").get("fill"), render.THEME["paper"])
 
-    def test_all_language_marks_use_one_github_linguist_palette(self):
+    def test_language_marks_share_the_chart_palette(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
         repo = config["projects"][0]["repo"]
         snapshot["projects"][repo].update(
@@ -331,63 +331,45 @@ class Profile(unittest.TestCase):
         )
         out = refresh.outputs(config, snapshot)
         ns = "{http://www.w3.org/2000/svg}"
-        for theme, neutral in (("dark", "#A9B2BD"), ("light", "#574943")):
-            svg = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
-            sectors = svg.findall(f'.//{ns}path[@class="language-share"]')
-            swatches = svg.findall(f'.//{ns}rect[@x="40"]')
-            palette = render.PALETTES[theme]
-            native = {"Rust": "#DEA584", "Lua": "#000080", "Python": "#3572A5"}
-            lua = render._language_color("Lua", native, palette)
-            canonical = {render._language_color(name, native, palette) for name in native}
-            self.assertEqual({x.get("fill") for x in sectors}, canonical | {neutral})
-            if theme == "dark":
-                self.assertNotEqual(lua, "#000080")
-                self.assertGreaterEqual(render._contrast(lua, palette["paper"]), 3)
-            else:
-                self.assertEqual(lua, "#000080")
-            self.assertEqual([x.get("fill") for x in sectors], [x.get("fill") for x in swatches])
-            for element in sectors + swatches:
-                if element.get("fill") == lua:
-                    self.assertIsNone(element.get("stroke"))
-            for variant in ("", "-still"):
-                stem = f"project-1-{repo.split('/')[1].lower()}-compact{variant}"
-                project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
+        chart = ET.fromstring(out["assets/generated/languages.svg"])
+        sectors = chart.findall(f'.//{ns}g[@class="donut"]/{ns}path')
+        swatches = chart.findall(f'.//{ns}circle[@r="4"]')
+        colors = list(render.CHART_COLORS[:4])
+        self.assertEqual([x.get("fill") for x in sectors], colors)
+        self.assertEqual([x.get("fill") for x in swatches], colors)
+        for name, data in out.items():
+            if name.startswith("assets/generated/project-"):
+                project = ET.fromstring(data)
                 dot = project.find(f'.//{ns}circle[@r="6"]')
-                self.assertEqual(dot.get("fill"), "#DEA584")
-                self.assertIsNone(dot.get("stroke"))
-        snapshot["projects"][repo]["languages"] = {"Lua": 100}
-        out = refresh.outputs(config, snapshot)
-        for theme in ("light", "dark"):
-            stem = f"project-1-{repo.split('/')[1].lower()}-compact"
-            project = ET.fromstring(out[f"assets/generated/{stem}.svg"])
-            dot = project.find(f'.//{ns}g[@class="{theme}-palette"]/{ns}circle[@r="6"]')
-            legend = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
-            self.assertEqual(dot.get("fill"), legend.find(f'.//{ns}rect[@x="40"]').get("fill"))
-            self.assertIsNone(dot.get("stroke"))
+                self.assertEqual(dot.get("fill"), colors[0])
 
-    def test_logo_and_donut_share_width_and_center_without_recoloring_the_logo(self):
-        config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
-        repo = config["projects"][0]["repo"]
+    def test_stats_donut_matches_language_donut_and_excludes_non_activity_totals(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        repo = self.config["projects"][0]["repo"]
         snapshot["projects"][repo]["languages"] = {"Lua": 100}
-        out = refresh.outputs(config, snapshot)
+        snapshot["stats"].update(stars=400, commits=10, prs=0, issues=0, contributed_to=200)
         ns = "{http://www.w3.org/2000/svg}"
-        for theme, mark_color in (("dark", "white"), ("light", "black")):
-            stats = ET.fromstring(out["assets/generated/stats.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
-            mark = stats.find(f'.//{ns}svg[@viewBox="0 0 98 96"]')
-            source = ET.parse(refresh.ROOT / f"assets/source/github-mark-{theme}.svg").getroot()
-            self.assertEqual(mark.find(ns+"path").get("d"), source.find(".//"+ns+"path").get("d"))
-            self.assertEqual(mark.find(ns+"path").get("fill"), mark_color)
-            chart = ET.fromstring(out["assets/generated/languages.svg"]).find(f'.//{ns}g[@class="{theme}-palette"]')
-            ring = chart.find(f'.//{ns}circle[@class="language-share"]')
-            width = float(mark.get("width"))
-            height = float(mark.get("height"))
-            self.assertEqual(width, 2*float(ring.get("r"))+float(ring.get("stroke-width")))
-            self.assertAlmostEqual(height/width, 96/98, places=5)
-            self.assertEqual(float(mark.get("x"))+width/2, float(ring.get("cx")))
-            painted_middle = float(mark.get("y")) + width*94.926/98/2
-            self.assertAlmostEqual(painted_middle, float(ring.get("cy")), places=3)
-            self.assertEqual(ring.get("stroke"), render._language_color("Lua", {"Lua": "#000080"}, render.PALETTES[theme]))
-            self.assertEqual(len(chart.findall(f'.//{ns}circle')), 1)  # No Lua halo in a one-language wheel.
+        donut = f'.//{ns}g[@class="donut"]'
+        out = refresh.outputs(self.config, snapshot)
+        stats = ET.fromstring(out["assets/generated/stats.svg"]).find(donut)
+        languages = ET.fromstring(out["assets/generated/languages.svg"]).find(donut)
+        left_ring = stats.find(ns+"circle")
+        right_ring = languages.find(ns+"circle")
+        for field in ("cx", "cy", "r", "stroke-width", "stroke"):
+            self.assertEqual(left_ring.get(field), right_ring.get(field))
+        self.assertIn("Authored activity", "".join(stats.itertext()))
+
+        for prs, color, caption in ((5, render.THEME["sage"], "Authored activity"),
+                                     (None, render.THEME["track"], "Mix unavailable")):
+            snapshot["stats"]["prs"] = prs
+            out = refresh.outputs(self.config, snapshot)
+            stats = ET.fromstring(out["assets/generated/stats.svg"]).find(donut)
+            self.assertIn(caption, "".join(stats.itertext()))
+            if prs is None:
+                self.assertEqual(stats.find(ns+"circle").get("stroke"), color)
+            else:
+                self.assertEqual([path.get("fill") for path in stats.findall(ns+"path")],
+                                 [render.THEME["clay"], color])
 
     def test_unavailable_project_is_not_listed(self):
         config = copy.deepcopy(self.config)
@@ -483,7 +465,7 @@ class Profile(unittest.TestCase):
         self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
         self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
         markers = (b"## Projects", b"project-1-",
-                   b"project-2-", b"## Activity", b"activity.svg", b"stats.svg", b"languages.svg")
+                   b"project-2-", b"## Activity", b"activity.svg", b"## Stats", b"stats.svg", b"languages.svg")
         offsets = [readme.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(set(offsets)))
         svg = ET.fromstring(output["assets/generated/project-2-project-layout-fixture.svg"])

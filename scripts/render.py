@@ -6,11 +6,9 @@ from datetime import date, timedelta
 from html import escape
 from math import ceil, cos, sin, tau
 from pathlib import Path, PurePosixPath
-import json
 import re
 from unicodedata import east_asian_width
 from urllib.parse import quote, unquote, urlsplit
-from xml.etree import ElementTree as ET
 
 GITHUB = "https://github.com"
 OUT = "assets/generated"
@@ -19,8 +17,8 @@ PROFILE_WIDTH = 700
 COMPACT_MEDIA = "(max-width: 1133px)"
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT = (PROFILE_WIDTH - 4)//2, 200  # Native space between the inline cards.
-PAIR_GRAPHIC_SIZE = 88
-PAIR_GRAPHIC_CENTER = (PAIR_CARD_WIDTH-80, 108)
+DONUT_CENTER = (PAIR_CARD_WIDTH-80, 108)
+DONUT_OUTER, DONUT_INNER = 44, 26
 CARD_PAD = 30
 CARD_RADIUS = 6
 STATUS_HEIGHT = 24
@@ -28,7 +26,6 @@ ROW_GAP = 25.2
 HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
 TOPIC = re.compile(r"[a-z0-9][a-z0-9-]{0,49}\Z")
-HEX = re.compile(r"#[0-9A-Fa-f]{6}\Z")
 INVALID_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 FONT = "Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
 PALETTES = {
@@ -36,11 +33,15 @@ PALETTES = {
         "paper": "#0D1117", "ink": "#F3F4F7", "muted": "#A9B2BD",
         "rule": "#3B4652", "track": "#212A34", "chip": "#261912",
         "accent": "#DB8966", "accent_ink": "#DB8966",
+        "clay": "#DB8966", "sage": "#9FB3A2", "ochre": "#C7A16B",
+        "rose": "#BE92A0", "slate": "#8FA6BC",
     },
     "light": {
         "paper": "#FFFAF7", "ink": "#230500", "muted": "#574943",
         "rule": "#D9CDC6", "track": "#EEE3DD", "chip": "#F6E5DD",
         "accent": "#DB8966", "accent_ink": "#A14C32",
+        "clay": "#A65740", "sage": "#527567", "ochre": "#94662F",
+        "rose": "#8D5E70", "slate": "#5B7187",
     },
 }
 # SVG images inherit the GitHub page's color-scheme, including manually selected themes.
@@ -49,11 +50,13 @@ THEME = {
     for role, light in PALETTES["light"].items()
 }
 THEME_STYLE = (
-    '<style>.dark-palette{display:none}@media (prefers-color-scheme: dark){'
+    '<style>@media (prefers-color-scheme: dark){'
     + 'svg{' + ''.join(f'--{role}:{PALETTES["dark"][role]};' for role in THEME
                        if THEME[role] != PALETTES["light"][role])
-    + '}.light-palette{display:none}.dark-palette{display:inline}}</style>'
+    + '}}</style>'
 )
+CHART_COLORS = tuple(THEME[role] for role in ("clay", "sage", "ochre", "rose", "slate"))
+AUTHORED_COLORS = dict(zip(("commit", "pull", "issue"), CHART_COLORS))
 ICONS = {
     "repo": "M3 2.5h8.5v9H3V2.5Zm0 7h8.5M5 11.5v2l2-1.3 2 1.3v-2",
     "star": "M8 1.6l1.9 4.1 4.5 .5-3.3 3 .9 4.4-4-2.2-4 2.2 .9-4.4-3.3-3 4.5-.5Z",
@@ -130,55 +133,6 @@ def _thumbnail(root: Path, image: str, image_alt: str) -> tuple[str, str]:
     return f"data:image/{kind};base64,{b64encode(payload).decode('ascii')}", alt
 
 
-def _colors(root: Path) -> dict[str, str]:
-    colors = json.loads(_source(root, PurePosixPath("assets/source/linguist-colors.json")).read_text(encoding="utf-8"))
-    if not isinstance(colors, dict) or not all(isinstance(value, str) and HEX.fullmatch(value) for value in colors.values()):
-        raise ValueError("Invalid local GitHub Linguist colors")
-    return colors
-
-
-def _language_color(name: str, colors: dict[str, str], theme: dict) -> str:
-    native = colors.get(name, theme["muted"])
-    # Preserve the Linguist hue, but make otherwise invisible dark-mode marks readable.
-    if theme["paper"] == PALETTES["dark"]["paper"] and _contrast(native, theme["paper"]) < 3:
-        rgb = [int(native[n:n+2], 16) for n in (1, 3, 5)]
-        for step in range(1, 101):
-            tint = "#" + "".join(f"{round(v+(255-v)*step/100):02X}" for v in rgb)
-            if _contrast(tint, theme["paper"]) >= 3:
-                return tint
-    return native
-
-
-def _mark(root: Path, scheme: str) -> str:
-    xml = ET.fromstring(_source(root, PurePosixPath(f"assets/source/github-mark-{scheme}.svg")).read_bytes())
-    paths = xml.findall(".//{http://www.w3.org/2000/svg}path")
-    fill = "white" if scheme == "dark" else "black"
-    if (
-        xml.attrib.get("viewBox") != "0 0 98 96" or len(paths) != 1
-        or paths[0].attrib.get("fill") != fill
-        or not re.fullmatch(r"[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\s-]+", paths[0].attrib.get("d", ""))
-    ):
-        raise ValueError("Expected the original monochrome GitHub mark")
-    # Scale only, leaving the official path and monochrome fill unchanged.
-    width = PAIR_GRAPHIC_SIZE
-    height = width*96/98
-    cx, cy = PAIR_GRAPHIC_CENTER
-    # The official path occupies the first 94.926 of the 96 viewBox units.
-    top = cy-width*94.926/98/2
-    return (f'<svg x="{cx-width/2:g}" y="{top:g}" width="{width}" height="{height:g}" '
-            'viewBox="0 0 98 96" overflow="hidden" '
-            f'aria-hidden="true"><path d="{escape(paths[0].attrib["d"])}" fill="{fill}"/></svg>')
-
-
-def _contrast(a: str, b: str) -> float:
-    def luminance(color: str) -> float:
-        rgb = [int(color[n:n+2], 16)/255 for n in (1, 3, 5)]
-        return sum(weight*(v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4)
-                   for weight, v in zip((.2126, .7152, .0722), rgb))
-    lo, hi = sorted((luminance(a), luminance(b)))
-    return (hi+.05)/(lo+.05)
-
-
 def _width(text: str, size: int) -> float:
     return size * sum(
         1 if east_asian_width(char) in {"W", "F"} else
@@ -235,12 +189,6 @@ def _rect(x: float, y: float, w: float, h: float, color: str, radius: float = 0)
 
 def _rule(x: int, y: int, width: int, color: str) -> str:
     return f'<path d="M{x} {y}h{width}" stroke="{color}" stroke-width="1"/>'
-
-
-def _themed(light: str, dark: str) -> str:
-    if light == dark:
-        return light
-    return f'<g class="light-palette">{light}</g><g class="dark-palette">{dark}</g>'
 
 
 def _card(w: int, h: int, title: str, description: str, body: list[str]) -> bytes:
@@ -312,7 +260,7 @@ def _metric_value(count: int) -> str:
     return str(count)
 
 
-def _project_card(project: dict, colors: dict[str, str], description: str, *, motion: bool, wide: bool) -> bytes:
+def _project_card(project: dict, language_color: str, description: str, *, motion: bool, wide: bool) -> bytes:
     width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 234)
     theme = THEME
     thumb = project["thumbnail"]
@@ -406,12 +354,8 @@ def _project_card(project: dict, colors: dict[str, str], description: str, *, mo
         language_x = left+18
         language_width = (right-language_x)//2 if release else right-language_x
         language_label = _short(language, language_width, 12)
-        dots = [
-            f'<circle cx="{left+6}" cy="{footer_y-4}" r="6" fill="{_language_color(language, colors, palette)}"/>'
-            for palette in (PALETTES["light"], PALETTES["dark"])
-        ]
         elements.extend([
-            _themed(*dots),
+            f'<circle cx="{left+6}" cy="{footer_y-4}" r="6" fill="{language_color}"/>',
             _text(language_x, footer_y, language_label, 12, theme["muted"]),
         ])
         release_x = language_x + _width(language_label, 12) + 18
@@ -587,22 +531,60 @@ def _stats_value(value: int | None) -> str:
     return "Unavailable" if value is None else f"{value:,}"
 
 
-def _stats_card(rows: list[tuple[str, int | None, str]], description: str, mark: str) -> bytes:
-    width, height = PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT
+def _donut(slices: list[tuple[int, str]], caption: str) -> list[str]:
+    slices = [(value, color) for value, color in slices if value > 0]
+    cx, cy = DONUT_CENTER
+    outer, inner = DONUT_OUTER, DONUT_INNER
+    radius = (outer+inner)/2
+    body = ['<g class="donut" aria-hidden="true">']
+    if len(slices) <= 1:
+        color = slices[0][1] if slices else THEME["track"]
+        body.append(f'<circle cx="{cx}" cy="{cy}" r="{radius:g}" fill="none" stroke="{color}" '
+                    f'stroke-width="{outer-inner}"/>')
+    else:
+        def point(r: int, theta: float) -> str:
+            return f"{cx+r*cos(theta):.4f} {cy+r*sin(theta):.4f}"
+
+        total = sum(value for value, _ in slices)
+        angle = -tau/4
+        for value, color in slices:
+            share = value/total
+            end = angle+share*tau
+            large = int(share > .5)
+            sector = (f"M{point(outer, angle)}A{outer} {outer} 0 {large} 1 {point(outer, end)}"
+                      f"L{point(inner, end)}A{inner} {inner} 0 {large} 0 {point(inner, angle)}Z")
+            stroke = min(1.0, inner*share*tau/3)
+            body.append(f'<path d="{sector}" fill="{color}" stroke="{THEME["paper"]}" '
+                        f'stroke-width="{stroke:.3f}" stroke-linejoin="round"/>')
+            angle = end
+    body.extend([
+        f'<text x="{cx}" y="{cy+outer+21}" text-anchor="middle" font-size="11" '
+        f'fill="{THEME["muted"]}">{escape(caption)}</text>',
+        '</g>',
+    ])
+    return body
+
+
+def _stats_card(
+    rows: list[tuple[str, int | None, str]], description: str, slices: list[tuple[int, str]], caption: str,
+) -> bytes:
     theme = THEME
-    body = [_text(CARD_PAD, 40, "Stats", 22, theme["accent_ink"]), mark]
+    heading = "GitHub Stats"
+    body = [_text(CARD_PAD, 40, heading, 22, theme["accent_ink"])]
     for i, (icon, (label, number, _)) in enumerate(zip(("star", "commit", "pull", "issue", "repo"), rows)):
         y = 74+ROW_GAP*i
         size = 11 if number is None else 14
         value = _stats_value(number)
         if number is not None and _width(value, size) > 54:
             value = _metric_value(number)
+        color = AUTHORED_COLORS.get(icon, theme["muted"]) if slices and number else theme["muted"]
         body.extend([
-            _icon(icon, CARD_PAD, y-14, theme["muted"], 16),
+            _icon(icon, CARD_PAD, y-14, color, 16),
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
             _text(160, y, value, size, theme["muted"]),
         ])
-    return _card(width, height, "GitHub Stats", description, body)
+    body.extend(_donut(slices, caption))
+    return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
 
 
 def _language_card(
@@ -613,58 +595,23 @@ def _language_card(
     body = [_text(CARD_PAD, 40, heading, 22, THEME["accent_ink"])]
     if not total_bytes:
         description = "No language data in this snapshot."
-        body.append(_text(40, 70, description, 14, THEME["muted"]))
+        body.append(_text(CARD_PAD, 74, description, 14, THEME["muted"]))
     else:
-        body.append(_themed(*(
-            _language_chart(languages, total_bytes, PALETTES[scheme], colors)
-            for scheme in ("light", "dark")
-        )))
+        label_x = CARD_PAD+21
+        for i, (name, amount) in enumerate(languages):
+            y = 74+ROW_GAP*i
+            body.extend([
+                f'<circle cx="{CARD_PAD+8}" cy="{y-5:g}" r="4" fill="{colors[name]}"/>',
+                _text(label_x, y, _short(name, 150-label_x, 14), 14, THEME["muted"]),
+                _text(160, y, f"{amount/total_bytes:.1%}", 14, THEME["muted"]),
+            ])
         scope = f"Source bytes in {covered} of {total_projects} featured public repositories with data"
         description = scope + ". " + "; ".join(
             f"{name}: {amount/total_bytes:.1%} ({amount:,} bytes)" for name, amount in languages
         )
+    slices = [(amount, colors[name]) for name, amount in languages]
+    body.extend(_donut(slices, "Source bytes"))
     return _card(PAIR_CARD_WIDTH, PAIR_CARD_HEIGHT, heading, description, body)
-
-
-def _language_chart(languages, total_bytes, theme, colors):
-    body = []
-    center_x, center_y = PAIR_GRAPHIC_CENTER
-    outer, inner = PAIR_GRAPHIC_SIZE//2, 26
-    label_x = 57
-    angle = -tau/4
-
-    def point(radius: int, theta: float) -> str:
-        return f"{center_x+radius*cos(theta):.4f} {center_y+radius*sin(theta):.4f}"
-
-    for i, (name, amount) in enumerate(languages):
-        share = amount/total_bytes
-        swatch = _language_color(name, colors, theme)
-        outlined = name != "Lua" and _contrast(swatch, theme["paper"]) < 3
-        edge = theme["muted"] if outlined else theme["paper"]
-        y = 70+ROW_GAP*i
-        percent = f"{share:.1%}"
-        if len(languages) == 1:
-            circle = f'<circle cx="{center_x}" cy="{center_y}" r="{(outer+inner)/2:g}" fill="none"'
-            if outlined:
-                body.append(f'{circle} stroke="{edge}" stroke-width="{outer-inner+1}"/>')
-            body.append(f'{circle} class="language-share" stroke="{swatch}" stroke-width="{outer-inner}"/>')
-        else:
-            end = angle+share*tau
-            large = int(share > .5)
-            sector = (f"M{point(outer, angle)}A{outer} {outer} 0 {large} 1 {point(outer, end)}"
-                      f"L{point(inner, end)}A{inner} {inner} 0 {large} 0 {point(inner, angle)}Z")
-            stroke = min(1.0, inner*share*tau/3)
-            border = (f' stroke="{edge}" stroke-width="{stroke:.3f}" stroke-linejoin="round"'
-                      if name != "Lua" else "")
-            body.append(f'<path class="language-share" d="{sector}" fill="{swatch}"{border}/>')
-            angle = end
-        outline = f' stroke="{edge}" stroke-width="1"' if outlined else ""
-        name_width = int(170-label_x-_width(" "+percent, 14)-6)
-        body.extend([
-            f'<rect x="40" y="{y-12:g}" width="14" height="14" fill="{swatch}"{outline}/>',
-            _text(label_x, y, f"{_short(name, name_width, 14)} {percent}", 14, theme["muted"]),
-        ])
-    return "".join(body)
 
 
 def _picture(stem: str, alt: str, width: int | None = None, *, source: str = "") -> str:
@@ -695,8 +642,18 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             f"{_stats_value(number)} ({scope})" for label, number, scope in stats
         ) + "."
     )
+    authored = [(number, color) for (_, number, _), color in zip(stats[1:4], AUTHORED_COLORS.values())]
+    activity_slices = [(number, color) for number, color in authored if number]
+    if any(number is None for number, _ in authored):
+        activity_slices = []
+        activity_caption = "Mix unavailable"
+        stats_alt += " The authored activity distribution is unavailable."
+    elif activity_slices:
+        activity_caption = "Authored activity"
+        stats_alt += " The chart shows the share of authored commits, pull requests, and issues."
+    else:
+        activity_caption = "No authored activity"
     profile, months, profile_alt = _profile_data(account, info, snapshot, year)
-    colors = _colors(root)
 
     available = {repo.casefold(): facts for repo, facts in snapshot["projects"].items()}
     projects = []
@@ -742,8 +699,11 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
 
     languages = sorted(((name, n) for name, n in language_bytes.items() if n),
                        key=lambda pair: (-pair[1], pair[0].casefold(), pair[0]))
+    palette = CHART_COLORS
     if len(languages) > 5:
         languages = languages[:4] + [("Other", sum(n for _, n in languages[4:]))]
+        palette = (*CHART_COLORS[:4], THEME["muted"])
+    colors = {name: color for (name, _), color in zip(languages, palette)}
 
     files: dict[str, bytes] = {}
     readme = [
@@ -776,10 +736,11 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             (stem, "", False),
         )
         sources = []
+        language_color = colors.get(project["language"], THEME["muted"])
         for variant, media, wide in layouts:
-            files[f"{OUT}/{variant}.svg"] = _project_card(project, colors, metadata, motion=motion, wide=wide)
+            files[f"{OUT}/{variant}.svg"] = _project_card(project, language_color, metadata, motion=motion, wide=wide)
             if motion:
-                files[f"{OUT}/{variant}-still.svg"] = _project_card(project, colors, metadata, motion=False, wide=wide)
+                files[f"{OUT}/{variant}-still.svg"] = _project_card(project, language_color, metadata, motion=False, wide=wide)
                 still_media = " and ".join(filter(None, (media, "(prefers-reduced-motion: reduce)")))
                 sources.append(f'<source media="{still_media}" srcset="{OUT}/{variant}-still.svg">')
             if media:
@@ -789,8 +750,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
 
     for stem, compact in (("activity", False), ("activity-compact", True)):
         files[f"{OUT}/{stem}.svg"] = _profile_card(account, profile, months, profile_alt, compact=compact)
-    mark = _themed(_mark(root, "light"), _mark(root, "dark"))
-    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, mark)
+    files[f"{OUT}/stats.svg"] = _stats_card(stats, stats_alt, activity_slices, activity_caption)
     files[f"{OUT}/languages.svg"] = _language_card(languages, covered, len(projects), colors)
 
     language_total = sum(n for _, n in languages)
@@ -812,6 +772,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
     readme.extend([
         "## Activity",
         _centered_row([_picture("activity", profile_alt, source=activity_source)]),
+        "## Stats",
         _centered_row([stats_html, _picture("languages", languages_alt, PAIR_CARD_WIDTH)]),
     ])
     files["README.md"] = ("\n\n".join(readme) + "\n").encode("utf-8")

@@ -78,6 +78,9 @@ Activity layout is selected independently based on viewport width.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
+Its donut shows the distribution of authored commits, pull requests and
+issues when all three counts are available. Stars and repository counts remain
+separate figures.
 [Stars](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user)
 are the current stars on all owned public repositories; stars that were
 removed and repositories that are no longer public are not included. PRs and
@@ -107,12 +110,6 @@ project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
 
 Top Languages shows the source-byte split for featured public repositories.
-Its donut, legend and project markers share colors derived from the bundled
-[pinned GitHub Linguist definition](https://github.com/github-linguist/linguist/blob/ebda35ed17a8c60935e25f0a9845507b1417e479/lib/linguist/languages.yml).
-Light mode uses the native colors unchanged; dark mode minimally lightens
-colors below a 3:1 contrast ratio against the card background without adding
-an outline to Lua. Languages without a defined color and the grouped Other segment use a neutral
-color. The original license is in [the source assets](assets/source/linguist-license.txt).
-The Stats panel links to the GitHub profile and uses the unmodified white and
-black Invertocat marks from the [GitHub Brand Toolkit](https://brand.github.com/foundations/logo).
-They identify GitHub data, not this profile or project as an official GitHub product.
+Both charts use the profile's color palette in each theme. The language
+legend and the project language markers use the same color for each
+displayed language. The grouped Other segment uses a neutral color.
