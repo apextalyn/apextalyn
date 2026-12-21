@@ -116,11 +116,27 @@ class Sources(unittest.TestCase):
             path + "/releases/11/assets?per_page=100&page=1": [
                 {"id": 101, "state": "uploaded", "created_at": "2026-01-01T00:00:00Z", "download_count": 3}],
         }
+        requests = []
         def api(route, **kwargs):
+            requests.append((route, kwargs.get("token")))
             return payloads[route], None
         with patch.object(github, "_api_json", side_effect=api), patch.object(github, "_latest_release", return_value=None):
-            data = github._project(slug, date(2026, 1, 2))
+            data = github._project(slug, date(2026, 1, 2), language_token="fixture-token")
         self.assertEqual((data["stars"], data["forks"], data["downloads"]), (45, 8, 203))
+        self.assertEqual([(route, token) for route, token in requests if token is not None],
+                         [(path + "/languages", "fixture-token")])
+
+    def test_release_downloads_distinguish_empty_from_incomplete(self):
+        release = {"id": 10, "draft": False, "published_at": "2026-01-01T00:00:00Z"}
+        for pages in ([([], None)], [([release], None), ([], None)],
+                      [([release], None), ([{"id": 20, "state": "open"}], None)]):
+            with self.subTest(pages=pages), patch.object(github, "_api_json", side_effect=pages):
+                self.assertEqual(github._release_downloads("/repos/example/repo", "example/repo",
+                                                           date(2026, 1, 2)), 0)
+        with (patch.object(github, "_DOWNLOAD_PAGE_BUDGET", 1),
+              patch.object(github, "_api_json", return_value=([release], None))):
+            self.assertIsNone(github._release_downloads("/repos/example/repo", "example/repo",
+                                                       date(2026, 1, 2)))
 
     def test_cleanup_recognizes_only_its_generated_files(self):
         with tempfile.TemporaryDirectory(prefix=".profile-test-", dir=refresh.ROOT) as folder:
@@ -195,13 +211,78 @@ class LifetimeStats(unittest.TestCase):
             return {"total_count": len(items), "incomplete_results": False, "items": items}, None
 
         with patch.object(github, "_api_json", side_effect=api) as api_calls:
-            activity, stats, owned = github._activity_and_stats(
+            stats, owned = github._stats(
                 {"login": login, "created_at": first, "public_repos": 2}, None, today=today)
         self.assertEqual(set(owned), {primary["full_name"].casefold(), second["full_name"].casefold()})
         self.assertEqual(stats, {"start": first, "end": str(today), "stars": 5,
                                  "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
-        self.assertEqual(sum(activity["days"]), 2)
         self.assertEqual(sum(c.args[0] == "/repos/fixture-org/public" for c in api_calls.call_args_list), 1)
+
+    def test_read_token_is_limited_to_public_events_and_verified_languages(self):
+        login = "fixture-owner"
+        repos = [{"id": i, "name": f"repo-{i}", "owner": {"login": login},
+                  "private": False, "visibility": "public", "fork": False, "mirror_url": None,
+                  "stargazers_count": 0} for i in range(1, 61)]
+        requests = []
+
+        def api(path, **kwargs):
+            token = kwargs.get("token")
+            requests.append((path, token))
+            if path == f"/users/{login}":
+                return {"login": login, "created_at": "2020-01-01T00:00:00Z",
+                        "public_repos": len(repos), "followers": 0, "following": 0}, None
+            if path.startswith(f"/users/{login}/repos?"):
+                return repos, None
+            if path.startswith(f"/users/{login}/events/public?"):
+                return [], None
+            if path.startswith("/search/"):
+                return {"total_count": 0, "incomplete_results": False, "items": []}, None
+            if path.endswith("/languages"):
+                return {"Lua": 10}, None
+            self.fail(f"unexpected route: {path}")
+
+        with (patch.object(github, "_api_json", side_effect=api),
+              patch.object(github, "_profile_contributions", return_value=None)):
+            snapshot = github.collect({"account": login, "projects": []}, token="fixture-token")
+        self.assertEqual(len(snapshot["owned_languages"]), 60)
+        for path, token in requests:
+            expected = "fixture-token" if "/events/public?" in path or path.endswith("/languages") else None
+            self.assertEqual(token, expected, path)
+
+        def limited_api(path, **kwargs):
+            if path == f"/repos/{login}/repo-2/languages":
+                raise github.RateLimitError("GitHub rate limit")
+            return api(path, **kwargs)
+
+        with (patch.object(github, "_api_json", side_effect=limited_api),
+              patch.object(github, "_profile_contributions", return_value=None)):
+            snapshot = github.collect({"account": login, "projects": []})
+        self.assertIsNone(snapshot["owned_languages"])
+        self.assertEqual(snapshot["stats"]["stars"], 0)
+
+        requests.clear()
+        repos[0]["private"] = True
+        with (patch.object(github, "_api_json", side_effect=api),
+              patch.object(github, "_profile_contributions", return_value=None)):
+            with self.assertRaisesRegex(CollectError, "outside the public scope"):
+                github.collect({"account": login, "projects": []}, token="fixture-token")
+        self.assertFalse(any(path.endswith("/languages") for path, _ in requests))
+
+    def test_event_repositories_deduplicate_overlapping_pages(self):
+        event = {"id": "1", "public": True, "actor": {"login": "owner"},
+                 "created_at": "2026-01-03T12:00:00Z", "type": "PushEvent",
+                 "repo": {"id": 10}, "payload": {"ref": "refs/heads/main", "head": "a" * 40}}
+        second = {**event, "id": "2", "repo": {"id": 20}}
+        with patch.object(github, "_api_json", side_effect=[
+            ([event], '<https://api.github.com/next>; rel="next"'), ([event, second], None),
+        ]):
+            self.assertEqual(github._event_repositories("owner", None, first=date(2026, 1, 1),
+                                                        today=date(2026, 1, 4)), {10, 20})
+        with patch.object(github, "_api_json", side_effect=[
+            ([event], '<https://api.github.com/next>; rel="next"'), ([{**event, "repo": {"id": 20}}], None),
+        ]):
+            with self.assertRaisesRegex(CollectError, "Conflicting events"):
+                github._event_repositories("owner", None, first=date(2026, 1, 1), today=date(2026, 1, 4))
 
     def test_search_caps_and_incomplete_results_do_not_fake_totals(self):
         first, today = date(2025, 12, 5), date(2026, 1, 4)
@@ -223,14 +304,16 @@ class LifetimeStats(unittest.TestCase):
                     github._search_page("issues", "public fixture")
 
     def test_rate_limit_retains_last_files(self):
-        with patch("sys.argv", ["refresh.py", "--refresh"]), patch("sys.stderr", new_callable=StringIO) as stderr:
-            with patch.object(refresh, "collect", side_effect=CollectError("GitHub returned HTTP 429")):
+        with (patch("sys.argv", ["refresh.py", "--refresh"]), patch("sys.stderr", new_callable=StringIO) as stderr,
+              patch.dict("os.environ", {"PROFILE_READ_TOKEN": "fixture-token"})):
+            with patch.object(refresh, "collect", side_effect=CollectError("GitHub returned HTTP 429")) as collect:
                 with patch.object(refresh, "atomic_write") as write:
                     with self.assertRaises(SystemExit) as stopped:
                         refresh.main()
         self.assertEqual(stopped.exception.code, 1)
         self.assertIn("HTTP 429", stderr.getvalue())
         write.assert_not_called()
+        collect.assert_called_once_with(refresh.read_json(refresh.CONFIG), token="fixture-token")
 
 
 class Preview(unittest.TestCase):
@@ -241,7 +324,7 @@ class Preview(unittest.TestCase):
             scratch = Path(folder)
             (scratch / "profile-light.png").write_bytes(png)
             for loaded in (3, 2):
-                dom = f'<html data-preview-height="{height}" data-preview-images="{loaded}/3">'.encode()
+                dom = f'<html data-preview-width="{width}" data-preview-height="{height}" data-preview-images="{loaded}/3">'.encode()
                 results = [CompletedProcess([], 0, stdout=dom), CompletedProcess([], 0)]
                 with self.subTest(loaded=loaded), patch.object(preview.subprocess, "run", side_effect=results):
                     if loaded == 3:
@@ -250,12 +333,36 @@ class Preview(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "did not load every profile image"):
                             preview.capture("chrome", width, {}, scratch, "", "light")
 
+            dom = f'<html data-preview-width="500" data-preview-height="{height}" data-preview-images="3/3">'.encode()
+            with patch.object(preview.subprocess, "run", return_value=CompletedProcess([], 0, stdout=dom)):
+                with self.assertRaisesRegex(RuntimeError, "requested viewport width"):
+                    preview.capture("chrome", width, {}, scratch, "", "light")
+
 
 class Profile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.config = refresh.read_json(refresh.CONFIG)
         cls.snapshot = refresh.read_json(refresh.SNAPSHOT)
+
+    def test_refresh_and_check_in_an_empty_checkout(self):
+        config = copy.deepcopy(self.config)
+        for project in config["projects"]:
+            project["image"] = ""
+        with tempfile.TemporaryDirectory(prefix=".profile-test-", dir=refresh.ROOT) as folder:
+            root = Path(folder)
+            (root / refresh.CONFIG).write_bytes(refresh.json_bytes(config))
+            with (patch.object(refresh, "ROOT", root),
+                  patch.object(refresh, "collect", return_value=self.snapshot) as collect,
+                  patch("sys.stdout", new_callable=StringIO),
+                  patch.dict("os.environ", {"PROFILE_READ_TOKEN": "fixture-token"})):
+                with patch("sys.argv", ["refresh.py", "--refresh"]):
+                    refresh.main()
+                with patch("sys.argv", ["refresh.py", "--check"]):
+                    refresh.main()
+            collect.assert_called_once_with(config, token="fixture-token")
+            self.assertEqual((root / refresh.SNAPSHOT).read_bytes(), refresh.json_bytes(self.snapshot))
+            self.assertTrue((root / "README.md").is_file())
 
     def test_saved_outputs_are_current_and_inert(self):
         files = refresh.outputs(self.config, self.snapshot)
@@ -306,7 +413,6 @@ class Profile(unittest.TestCase):
         days[(january-first).days] = 2
         days[(date(2027, 3, 1)-first).days] = 3
         snapshot["contributions"] = {"start": first.isoformat(), "end": as_of.isoformat(), "days": days}
-        snapshot["activity"]["end"] = as_of.isoformat()
         out = refresh.outputs(self.config, snapshot)
         for stem in ("activity", "activity-compact"):
             self.assertIn(b"<animateTransform", out[f"assets/generated/{stem}.svg"])
@@ -345,7 +451,6 @@ class Profile(unittest.TestCase):
         snapshot["contributions"] = {
             "start": (end-timedelta(days=364)).isoformat(), "end": end.isoformat(), "days": days,
         }
-        snapshot["activity"]["end"] = end.isoformat()
         ns = "{http://www.w3.org/2000/svg}"
         files = refresh.outputs(self.config, snapshot)
         for name in ("activity.svg", "activity-compact.svg"):
@@ -355,6 +460,13 @@ class Profile(unittest.TestCase):
             self.assertEqual(labels[joined+1], "Last contribution · Dec 31 2026")
         days[-5] = 0
         self.assertNotIn(b"Last contribution", refresh.outputs(self.config, snapshot)["README.md"])
+
+    def test_unavailable_calendar_uses_stats_snapshot_year(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot["contributions"] = None
+        snapshot["stats"]["end"] = "2027-01-04"
+        result = refresh.outputs(self.config, snapshot)
+        self.assertIn(b"2027 contributions: Unavailable", result["README.md"])
 
     def test_calendar_month_ticks_are_centered_and_even_in_both_sizes(self):
         files = refresh.outputs(self.config, self.snapshot)
@@ -456,6 +568,13 @@ class Profile(unittest.TestCase):
         self.assertIsNone(stats.find(ns+"text"))
         self.assertEqual([path.get("fill") for path in stats.findall(ns+"path")],
                          list(render.STATS_COLORS.values()))
+
+    def test_nearly_full_donut_sector_uses_two_arcs(self):
+        body = "".join(render._donut([(10_000_000, "red"), (1, "blue")], motion=False))
+        svg = ET.fromstring(f"<svg>{body}</svg>")
+        dominant = svg.find(".//path").get("d")
+        self.assertEqual(dominant.count("A44 44"), 2)
+        self.assertEqual(dominant.count("A26 26"), 2)
 
     def test_unavailable_project_is_not_listed(self):
         config = copy.deepcopy(self.config)

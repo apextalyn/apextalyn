@@ -15,7 +15,7 @@
 <text x="160" y="99.2" font-size="14" fill="var(--muted,#574943)">16.0%</text>
 <g aria-hidden="true"><rect x="51" y="104.2" width="142" height="2.5" rx="1.25" fill="var(--track,#EEE3DD)"/><rect x="51" y="104.2" width="22.765" height="2.5" rx="1.25" fill="var(--sand,#826649)"/></g>
 <g class="donut" aria-hidden="true">
-<path d="M268.0000 64.0000A44 44 0 1 1 230.8027 84.4977L246.0198 94.1123A26 26 0 1 0 268.0000 82.0000Z" fill="var(--rose,#925E6F)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
+<path d="M268.0000 64.0000A44 44 0 0 1 289.2356 146.5364A44 44 0 0 1 230.8027 84.4977L246.0198 94.1123A26 26 0 0 0 280.5483 130.7715A26 26 0 0 0 268.0000 82.0000Z" fill="var(--rose,#925E6F)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M230.8027 84.4977A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 246.0198 94.1123Z" fill="var(--sand,#826649)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 </g>
 </g>

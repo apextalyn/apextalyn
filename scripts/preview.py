@@ -62,26 +62,39 @@ def render_html(markdown, theme):
 <html lang="en" data-theme="{theme}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline'">
 <base href="{base}">
 <title>apextalyn profile preview ({theme})</title>
 <style>{CSS}</style>
 <main id="profile"><nav>apextalyn / README.md</nav><article>{markdown}</article></main>
-<script>
-Promise.all([...document.images].map(img => img.decode().then(() => true, () => false))).then(ok => {{
-  const p = document.getElementById('profile');
-  document.documentElement.dataset.previewHeight = Math.ceil(p.getBoundingClientRect().bottom + 24);
-  document.documentElement.dataset.previewImages = ok.filter(Boolean).length + "/" + ok.length;
-  document.documentElement.dataset.previewOverflow = document.documentElement.scrollWidth > window.innerWidth;
-}});
-</script>
 </html>
+"""
+
+
+def render_frame(markdown, theme, width, height):
+    # Chromium may enforce a minimum window width. An iframe has the requested CSS viewport.
+    document = html.escape(render_html(markdown, theme), quote=True)
+    return f"""<!doctype html>
+<meta charset="utf-8">
+<style>html,body{{margin:0;padding:0;overflow:hidden}}
+iframe{{display:block;border:0;width:{width}px;height:{height}px}}</style>
+<script>
+async function measureFrame(frame) {{
+  const doc = frame.contentDocument, root = document.documentElement;
+  const loaded = await Promise.all([...doc.images].map(img => img.decode().then(() => true, () => false)));
+  root.dataset.previewWidth = frame.contentWindow.innerWidth;
+  root.dataset.previewHeight = Math.ceil(doc.getElementById('profile').getBoundingClientRect().bottom + 24);
+  root.dataset.previewImages = loaded.filter(Boolean).length + "/" + loaded.length;
+  root.dataset.previewOverflow = doc.documentElement.scrollWidth > frame.contentWindow.innerWidth;
+}}
+</script>
+<iframe title="Profile preview" onload="measureFrame(this)" srcdoc="{document}"></iframe>
 """
 
 
 def capture(chrome, width, env, scratch, markdown, theme):
     page = scratch / f"profile-{theme}.html"
-    page.write_text(render_html(markdown, theme), encoding="utf-8")
+    page.write_text(render_frame(markdown, theme, width, 1200), encoding="utf-8")
     isolated = scratch / ("browser-" + theme)
     flags = [
         chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
@@ -98,14 +111,18 @@ def capture(chrome, width, env, scratch, markdown, theme):
         )
 
     dom = run(1200, "--dump-dom").stdout.decode("utf-8", "replace")
+    actual_width = re.search(r'data-preview-width="(\d+)"', dom)
     height = re.search(r'data-preview-height="(\d+)"', dom)
     images = re.search(r'data-preview-images="(\d+)/(\d+)"', dom)
+    if not actual_width or int(actual_width[1]) != width:
+        raise RuntimeError(f"{theme} preview did not use the requested viewport width")
     if not height or not images or images[1] != images[2] or int(images[1]) < 3:
         raise RuntimeError(f"{theme} preview did not load every profile image")
     if 'data-preview-overflow="true"' in dom:
         raise RuntimeError(f"{theme} preview extends beyond the viewport")
     target = scratch / f"profile-{theme}.png"
     viewport_height = max(480, int(height[1]))
+    page.write_text(render_frame(markdown, theme, width, viewport_height), encoding="utf-8")
     run(viewport_height, f"--screenshot={target}")
     png = target.read_bytes()
     if png[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">2I", png[16:24]) != (width, viewport_height):

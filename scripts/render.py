@@ -191,10 +191,6 @@ def _rect(x: float, y: float, w: float, h: float, color: str, radius: float = 0)
     return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{radius:g}" fill="{color}"/>'
 
 
-def _rule(x: int, y: int, width: int, color: str) -> str:
-    return f'<path d="M{x} {y}h{width}" stroke="{color}" stroke-width="1"/>'
-
-
 def _card(w: int, h: int, title: str, description: str, body: list[str]) -> bytes:
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
@@ -609,9 +605,12 @@ def _donut(slices: list[tuple[int, str]], *, motion: bool) -> list[str]:
         for value, color in slices:
             share = value/total
             end = angle+share*tau
-            large = int(share > .5)
-            sector = (f"M{point(outer, angle)}A{outer} {outer} 0 {large} 1 {point(outer, end)}"
-                      f"L{point(inner, end)}A{inner} {inner} 0 {large} 0 {point(inner, angle)}Z")
+            # Two arcs keep a nearly full sector visible when its endpoints round together.
+            stops = [(angle+end)/2, end] if share > .5 else [end]
+            outer_arcs = "".join(f"A{outer} {outer} 0 0 1 {point(outer, stop)}" for stop in stops)
+            inner_stops = [*reversed(stops[:-1]), angle]
+            inner_arcs = "".join(f"A{inner} {inner} 0 0 0 {point(inner, stop)}" for stop in inner_stops)
+            sector = f"M{point(outer, angle)}{outer_arcs}L{point(inner, end)}{inner_arcs}Z"
             stroke = min(1.0, inner*share*tau/3)
             body.append(f'<path d="{sector}" fill="{color}" stroke="{THEME["paper"]}" '
                         f'stroke-width="{stroke:.3f}" stroke-linejoin="round"/>')
@@ -698,8 +697,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         raise ValueError("Snapshot must match the configured GitHub account")
     stats = _stats_rows(snapshot.get("stats"), info.get("created_at"))
     period = snapshot["stats"]
-    as_of = date.fromisoformat(snapshot["activity"]["end"])
-    year = as_of.year
+    year = date.fromisoformat((snapshot.get("contributions") or period)["end"]).year
     stats_alt = (
         f"All-time public GitHub stats, {period['start']} through {period['end']} UTC. "
         + "; ".join(

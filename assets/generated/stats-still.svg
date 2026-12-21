@@ -28,7 +28,7 @@
 <g aria-hidden="true"><rect x="51" y="179.8" width="142" height="2.5" rx="1.25" fill="var(--track,#EEE3DD)"/><rect x="51" y="179.8" width="4.11594" height="2.5" rx="1.25" fill="var(--olive,#606F4B)"/></g>
 <g class="donut" aria-hidden="true">
 <path d="M268.0000 64.0000A44 44 0 0 1 275.9691 64.7277L272.7090 82.4300A26 26 0 0 0 268.0000 82.0000Z" fill="var(--ochre,#8A642D)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
-<path d="M275.9691 64.7277A44 44 0 1 1 260.0309 64.7277L263.2910 82.4300A26 26 0 1 0 272.7090 82.4300Z" fill="var(--copper,#A05D46)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
+<path d="M275.9691 64.7277A44 44 0 0 1 268.0000 152.0000A44 44 0 0 1 260.0309 64.7277L263.2910 82.4300A26 26 0 0 0 268.0000 134.0000A26 26 0 0 0 272.7090 82.4300Z" fill="var(--copper,#A05D46)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M260.0309 64.7277A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 263.2910 82.4300Z" fill="var(--olive,#606F4B)" stroke="var(--paper,#FFFAF7)" stroke-width="1.000" stroke-linejoin="round"/>
 </g>
 </g>

@@ -117,7 +117,7 @@ def main():
     args = parser.parse_args()
     try:
         config = read_json(CONFIG)
-        snapshot = collect(config) if args.refresh else read_json(SNAPSHOT)
+        snapshot = collect(config, token=os.environ.get("PROFILE_READ_TOKEN")) if args.refresh else read_json(SNAPSHOT)
         planned = outputs(config, snapshot)
         if args.refresh or args.check:
             planned[SNAPSHOT] = json_bytes(snapshot)

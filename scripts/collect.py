@@ -14,7 +14,6 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 _API = "https://api.github.com"
 _PROFILE = "https://github.com"
 _VERSION = "2026-03-10"
-_WINDOW = 28
 _PER_PAGE = 100
 _MAX_PAGES = 3
 _SEARCH_LIMIT = 1000
@@ -44,6 +43,10 @@ _MONTHS = ("January February March April May June July August September October 
 
 class CollectError(RuntimeError):
     """The snapshot could not be collected reliably."""
+
+
+class RateLimitError(CollectError):
+    """GitHub's request limit prevented collection."""
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -84,11 +87,11 @@ def _open_github(request):
             if delay is None:
                 raise
             if attempt:
-                raise CollectError(f"GitHub rate limit (HTTP {error.code}) persisted after a retry "
-                                   f"for {request.selector}") from None
+                raise RateLimitError(f"GitHub rate limit (HTTP {error.code}) persisted after a retry "
+                                     f"for {request.selector}") from None
             if delay > _MAX_RATE_LIMIT_WAIT:
-                raise CollectError(f"GitHub rate limit (HTTP {error.code}) for {request.selector}; "
-                                   "retry deferred beyond the wait budget") from None
+                raise RateLimitError(f"GitHub rate limit (HTTP {error.code}) for {request.selector}; "
+                                     "retry deferred beyond the wait budget") from None
             sleep(delay)
 
 
@@ -357,7 +360,6 @@ def _release_downloads(path, repo, today):
     if len(published) > remaining:
         return None  # Each published release requires at least one asset page.
 
-    counted = False
     seen = set()
     total = 0
     for release_id in published:
@@ -378,13 +380,12 @@ def _release_downloads(path, repo, today):
             if created > today:
                 raise CollectError(f"GitHub returned a public release asset dated after the snapshot for {repo}")
             downloads = _count(asset, "download_count", context)
-            counted = True
             total += downloads
-    return total if counted else None
+    return total
 
 
-def _repository_languages(slug):
-    langs = _object(_api_json(f"/repos/{slug}/languages")[0], f"languages for {slug}")
+def _repository_languages(slug, *, token=None):
+    langs = _object(_api_json(f"/repos/{slug}/languages", token=token)[0], f"languages for {slug}")
     for lang in langs:
         if not isinstance(lang, str) or not lang or not lang.isprintable():
             raise CollectError(f"Invalid language name for {slug}")
@@ -392,10 +393,10 @@ def _repository_languages(slug):
     return dict(sorted(langs.items()))
 
 
-def _project(slug, today=None):
+def _project(slug, today=None, *, language_token=None):
     today = today or datetime.now(UTC).date()
     path = f"/repos/{slug}"
-    # These requests stay anonymous, even if an Events token was supplied.
+    # Verify visibility anonymously before requesting language counts with a token.
     data = _object(_api_json(path)[0], f"the public repository {slug}")
     full_name = data.get("full_name")
     if (not isinstance(full_name, str) or full_name.casefold() != slug.casefold()
@@ -412,7 +413,7 @@ def _project(slug, today=None):
         "forks": _count(data, "forks_count", f"forks for {slug}"),
         "archived": data["archived"],
         "latest_release": _latest_release(path, slug),
-        "languages": _repository_languages(slug),
+        "languages": _repository_languages(slug, token=language_token),
         "topics": topics,
         "downloads": _release_downloads(path, slug, today),
     }
@@ -615,21 +616,15 @@ def _contribution_repo(event):
     return repo_id
 
 
-def _public_events(login, token, *, today=None, contribution_from=None, contribution_repos=None):
-    # Keep the existing 28-day series separate from lifetime evidence.
-    end = today or datetime.now(UTC).date()
-    start = end - timedelta(days=_WINDOW - 1)
-    first = contribution_from or start
-    counts = [0] * _WINDOW
+def _event_repositories(login, token, *, first, today):
+    """Collect public repository evidence from the available Events feed."""
+    repositories = set()
     seen = {}
-    total = 0
-    partial = False
     for page in range(1, _MAX_PAGES + 1):
         route = f"/users/{login}/events/public?per_page={_PER_PAGE}&page={page}"
         events, link = _api_json(route, token=token)
         if not isinstance(events, list) or len(events) > _PER_PAGE:
             raise CollectError("Invalid page in the GitHub public Events feed")
-        total += len(events)
         for record in events:
             event = _object(record, "a public event")
             actor = _object(event.get("actor"), "a public event actor").get("login")
@@ -640,19 +635,15 @@ def _public_events(login, token, *, today=None, contribution_from=None, contribu
                 raise CollectError("GitHub Events response did not match the public account scope")
             stamp = event.get("created_at")
             day = _day(stamp, "a public event")
-            repo_id = (_contribution_repo(event)
-                       if contribution_repos is not None and first <= day <= end else None)
+            repo_id = _contribution_repo(event) if first <= day <= today else None
             evidence = (stamp, repo_id)
             if event_id in seen:
                 if seen[event_id] != evidence:
                     raise CollectError("Conflicting events in the GitHub public Events feed")
-                partial = True  # A moving feed can overlap between pages.
-                continue
+                continue  # A moving feed can overlap between pages.
             seen[event_id] = evidence
-            if start <= day <= end:
-                counts[(day - start).days] += 1
             if repo_id is not None:
-                contribution_repos.add(repo_id)
+                repositories.add(repo_id)
         # The Link header supplies the continuation indicator, not a URL we follow.
         relations = _LINK_REL.findall(link) if link else []
         if link and not relations:
@@ -661,29 +652,20 @@ def _public_events(login, token, *, today=None, contribution_from=None, contribu
             break
         if not events:
             raise CollectError("An empty GitHub Events page advertised another page")
-    else:
-        partial = True
-    # GitHub only exposes up to 300 events from the past 30 days.
-    return {
-        "start": start.isoformat(),
-        "end": end.isoformat(),
-        "days": counts,
-        "partial": partial or total >= _PER_PAGE * _MAX_PAGES,
-    }
+    # The feed is limited to recent events, so this is evidence for a lower bound.
+    return repositories
 
 
-def _activity_and_stats(account, token, *, today=None):
+def _stats(account, token, *, today=None):
     today = today or datetime.now(UTC).date()
     login = account["login"]
     first = date.fromisoformat(account["created_at"])
     if first > today:
         raise CollectError("The Stats window ends before the GitHub account was created")
     canonical_repos = set()
-    contribution_repos = set()
+    contribution_repos = _event_repositories(login, token, first=first, today=today)
     contribution_slugs = set()
     repo_ids = {}
-    activity = _public_events(login, token, today=today, contribution_from=first,
-                              contribution_repos=contribution_repos)
     stars = _owned_stars(login, account["public_repos"], canonical_repos=canonical_repos, repo_ids=repo_ids)
     owned_repos = tuple(repo_ids) if stars is not None else None
     commits = _unique_commits(login, first, today, canonical_repos=canonical_repos,
@@ -696,14 +678,14 @@ def _activity_and_stats(account, token, *, today=None):
         "stars": stars, "commits": commits, "prs": prs, "issues": issues,
         "contributed_to": len(contribution_repos) or None,
     }
-    return activity, stats, owned_repos
+    return stats, owned_repos
 
 
 def collect(config: dict, token: str | None = None) -> dict:
     """Return one complete snapshot or raise CollectError; never write files.
 
-    The token, when provided, is used only for the public Events route. The
-    contribution calendar contains only counts visible on the public profile.
+    The token, when provided, is used for public Events and language counts for
+    repositories first verified as public. The calendar is always anonymous.
     """
     if token is not None and (not isinstance(token, str) or not token
                               or any(not 33 <= ord(c) <= 126 for c in token)):
@@ -711,13 +693,16 @@ def collect(config: dict, token: str | None = None) -> dict:
     today = datetime.now(UTC).date()
     name, slugs = _configured_names(config)
     account = _account(name)
-    projects = {slug: _project(slug, today) for slug in slugs}
-    activity, stats, owned_repos = _activity_and_stats(account, token, today=today)
+    projects = {slug: _project(slug, today, language_token=token) for slug in slugs}
+    stats, owned_repos = _stats(account, token, today=today)
     featured_languages = {slug.casefold(): facts["languages"] for slug, facts in projects.items()}
-    owned_languages = None if owned_repos is None else {
-        slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug)
-        for slug in owned_repos
-    }
+    try:
+        owned_languages = None if owned_repos is None else {
+            slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug, token=token)
+            for slug in owned_repos
+        }
+    except RateLimitError:
+        owned_languages = None  # An incomplete language total cannot be verified.
     contributions = _profile_contributions(name, today)
-    return {"account": account, "projects": projects, "activity": activity, "stats": stats,
+    return {"account": account, "projects": projects, "stats": stats,
             "contributions": contributions, "owned_languages": owned_languages}

@@ -13,6 +13,10 @@ python -B -m unittest discover -s tests
 
 `--refresh` reads public GitHub data and updates the saved snapshot and cards.
 `--check` is read-only and uses the saved snapshot without networking.
+For local refreshes, an optional `PROFILE_READ_TOKEN` can increase the API
+request limit. Use a token scoped to the public profile repository. It is sent
+only to the public Events endpoint and for language counts of repositories
+first verified as public. The profile calendar remains anonymous.
 Use `--render` to regenerate the layout from that snapshot after editing copy or
 styling. Edit `profile.json` rather than the generated README. The first
 available project gets the full-width card and a compact mobile variant.
@@ -35,8 +39,9 @@ the ignored `previews/` directory.
 
 ## Automatic updates
 
-[Refresh profile data](.github/workflows/refresh.yml) runs daily at 00:00 Moscow
-time (21:00 UTC on the previous day). It also supports manual runs from the
+[Refresh profile data](.github/workflows/refresh.yml) is scheduled daily for 00:00
+Moscow time (21:00 UTC on the previous day). GitHub may delay or drop scheduled
+runs during high load. It also supports manual runs from the
 Actions tab. The job runs the offline tests before fetching profile data. It
 uses `GITHUB_TOKEN` with `contents: write` to verify the public default branch
 and publish changed generated outputs as `github-actions[bot]`. Repository
@@ -105,8 +110,9 @@ provide recent evidence only, not a lifetime event log. When the available
 pages cannot verify a count, it is Unavailable. For a rate-limited request,
 the collector retries once if the required wait is at most 90 seconds. It
 honors GitHub's retry or reset headers and waits one minute for a secondary
-limit without a retry header. If collection still fails, the last valid
-snapshot is retained. No private data is fetched.
+limit without a retry header. If requests for the remaining owned repository
+languages reach the limit, the aggregate language data is omitted. Other
+collection failures retain the last valid snapshot. No private data is fetched.
 
 ## Assets and credits
 
