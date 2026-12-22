@@ -54,6 +54,7 @@ jobs:
         run: |
           python -B scripts/refresh.py --refresh
           python -B scripts/refresh.py --check
+          python -B -m unittest discover -s tests
       - name: Commit only the generated profile outputs
         env:
           PROFILE_PUSH_TOKEN: ${{ github.token }}

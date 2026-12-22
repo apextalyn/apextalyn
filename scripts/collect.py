@@ -384,8 +384,8 @@ def _release_downloads(path, repo, today):
     return total
 
 
-def _repository_languages(slug, *, token=None):
-    langs = _object(_api_json(f"/repos/{slug}/languages", token=token)[0], f"languages for {slug}")
+def _repository_languages(slug):
+    langs = _object(_api_json(f"/repos/{slug}/languages")[0], f"languages for {slug}")
     for lang in langs:
         if not isinstance(lang, str) or not lang or not lang.isprintable():
             raise CollectError(f"Invalid language name for {slug}")
@@ -393,11 +393,13 @@ def _repository_languages(slug, *, token=None):
     return dict(sorted(langs.items()))
 
 
-def _project(slug, today=None, *, language_token=None):
+def _project(slug, today=None):
     today = today or datetime.now(UTC).date()
     path = f"/repos/{slug}"
-    # Verify visibility anonymously before requesting language counts with a token.
-    data = _object(_api_json(path)[0], f"the public repository {slug}")
+    data, _ = _api_json(path, allow_404=True)
+    if data is _ABSENT:
+        return None
+    data = _object(data, f"the public repository {slug}")
     full_name = data.get("full_name")
     if (not isinstance(full_name, str) or full_name.casefold() != slug.casefold()
             or data.get("private") is not False or data.get("visibility", "public") != "public"
@@ -413,7 +415,7 @@ def _project(slug, today=None, *, language_token=None):
         "forks": _count(data, "forks_count", f"forks for {slug}"),
         "archived": data["archived"],
         "latest_release": _latest_release(path, slug),
-        "languages": _repository_languages(slug, token=language_token),
+        "languages": _repository_languages(slug),
         "topics": topics,
         "downloads": _release_downloads(path, slug, today),
     }
@@ -684,8 +686,8 @@ def _stats(account, token, *, today=None):
 def collect(config: dict, token: str | None = None) -> dict:
     """Return one complete snapshot or raise CollectError; never write files.
 
-    The token, when provided, is used for public Events and language counts for
-    repositories first verified as public. The calendar is always anonymous.
+    The token, when provided, is used only for public Events. Other requests,
+    including language counts, are anonymous.
     """
     if token is not None and (not isinstance(token, str) or not token
                               or any(not 33 <= ord(c) <= 126 for c in token)):
@@ -693,12 +695,16 @@ def collect(config: dict, token: str | None = None) -> dict:
     today = datetime.now(UTC).date()
     name, slugs = _configured_names(config)
     account = _account(name)
-    projects = {slug: _project(slug, today, language_token=token) for slug in slugs}
+    projects = {}
+    for slug in slugs:
+        project = _project(slug, today)
+        if project is not None:
+            projects[slug] = project
     stats, owned_repos = _stats(account, token, today=today)
     featured_languages = {slug.casefold(): facts["languages"] for slug, facts in projects.items()}
     try:
         owned_languages = None if owned_repos is None else {
-            slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug, token=token)
+            slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug)
             for slug in owned_repos
         }
     except RateLimitError:

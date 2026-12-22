@@ -121,10 +121,22 @@ class Sources(unittest.TestCase):
             requests.append((route, kwargs.get("token")))
             return payloads[route], None
         with patch.object(github, "_api_json", side_effect=api), patch.object(github, "_latest_release", return_value=None):
-            data = github._project(slug, date(2026, 1, 2), language_token="fixture-token")
+            data = github._project(slug, date(2026, 1, 2))
         self.assertEqual((data["stars"], data["forks"], data["downloads"]), (45, 8, 203))
-        self.assertEqual([(route, token) for route, token in requests if token is not None],
-                         [(path + "/languages", "fixture-token")])
+        self.assertTrue(all(token is None for _, token in requests))
+
+    def test_missing_public_project_is_omitted_but_other_errors_propagate(self):
+        config = {"account": "example", "projects": [{"repo": "example/missing"}]}
+        with (patch.object(github, "_account", return_value={}),
+              patch.object(github, "_stats", return_value=({}, ())),
+              patch.object(github, "_profile_contributions", return_value={}),
+              patch.object(github._HTTP, "open", side_effect=self.rate_response(404, {})) as request):
+            self.assertEqual(github.collect(config)["projects"], {})
+            request.assert_called_once()
+            self.assertEqual(request.call_args.args[0].full_url, "https://api.github.com/repos/example/missing")
+        with patch.object(github, "_api_json", side_effect=CollectError("GitHub unavailable")):
+            with self.assertRaisesRegex(CollectError, "unavailable"):
+                github._project("example/missing")
 
     def test_release_downloads_distinguish_empty_from_incomplete(self):
         release = {"id": 10, "draft": False, "published_at": "2026-01-01T00:00:00Z"}
@@ -218,7 +230,7 @@ class LifetimeStats(unittest.TestCase):
                                  "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
         self.assertEqual(sum(c.args[0] == "/repos/fixture-org/public" for c in api_calls.call_args_list), 1)
 
-    def test_read_token_is_limited_to_public_events_and_verified_languages(self):
+    def test_read_token_is_limited_to_public_events(self):
         login = "fixture-owner"
         repos = [{"id": i, "name": f"repo-{i}", "owner": {"login": login},
                   "private": False, "visibility": "public", "fork": False, "mirror_url": None,
@@ -246,7 +258,7 @@ class LifetimeStats(unittest.TestCase):
             snapshot = github.collect({"account": login, "projects": []}, token="fixture-token")
         self.assertEqual(len(snapshot["owned_languages"]), 60)
         for path, token in requests:
-            expected = "fixture-token" if "/events/public?" in path or path.endswith("/languages") else None
+            expected = "fixture-token" if "/events/public?" in path else None
             self.assertEqual(token, expected, path)
 
         def limited_api(path, **kwargs):
@@ -342,8 +354,21 @@ class Preview(unittest.TestCase):
 class Profile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.config = refresh.read_json(refresh.CONFIG)
-        cls.snapshot = refresh.read_json(refresh.SNAPSHOT)
+        repo = "example/project"
+        cls.config = {"account": "example", "projects": [{
+            "repo": repo, "title": "Project", "summary": "Example project", "tags": ["factorio"],
+            "image": "assets/source/aether-architect-logo.png", "image_alt": "Project logo", "image_fit": "contain",
+        }]}
+        cls.snapshot = {
+            "account": {"login": "example", "created_at": "2025-12-05", "public_repos": 1},
+            "projects": {repo: {"archived": False, "stars": 2, "forks": 0, "downloads": 3,
+                                "topics": ["factorio"], "languages": {"Lua": 100, "Python": 10},
+                                "latest_release": {"tag": "v1.0", "url": f"https://github.com/{repo}/releases/tag/v1.0"}}},
+            "owned_languages": {repo: {"Lua": 100, "Python": 10}},
+            "stats": {"start": "2025-12-05", "end": "2026-12-21", "stars": 2, "commits": 4,
+                      "prs": 0, "issues": 0, "contributed_to": 1},
+            "contributions": {"start": "2025-12-22", "end": "2026-12-21", "days": [0]*364 + [1]},
+        }
 
     def test_refresh_and_check_in_an_empty_checkout(self):
         config = copy.deepcopy(self.config)
@@ -365,8 +390,10 @@ class Profile(unittest.TestCase):
             self.assertTrue((root / "README.md").is_file())
 
     def test_saved_outputs_are_current_and_inert(self):
-        files = refresh.outputs(self.config, self.snapshot)
-        self.assertEqual(refresh.outputs(self.config, self.snapshot), files)
+        config = refresh.read_json(refresh.CONFIG)
+        snapshot = refresh.read_json(refresh.SNAPSHOT)
+        files = refresh.outputs(config, snapshot)
+        self.assertEqual(refresh.outputs(config, snapshot), files)
         self.assertIn("README.md", files)
         for name, contents in files.items():
             with self.subTest(path=name):
@@ -378,6 +405,11 @@ class Profile(unittest.TestCase):
                     self.assertFalse(any(
                         el.tag.rsplit("}", 1)[-1] in {"script", "foreignObject"} for el in root.iter()
                     ))
+
+    def test_repository_case_can_change_without_refreshing(self):
+        config = copy.deepcopy(self.config)
+        config["projects"][0]["repo"] = "Example/Project"
+        self.assertIn(b"https://github.com/Example/Project", refresh.outputs(config, self.snapshot)["README.md"])
 
     def test_only_stats_card_changes_when_public_stats_change(self):
         snapshot = copy.deepcopy(self.snapshot)

@@ -13,10 +13,10 @@ python -B -m unittest discover -s tests
 
 `--refresh` reads public GitHub data and updates the saved snapshot and cards.
 `--check` is read-only and uses the saved snapshot without networking.
-For local refreshes, an optional `PROFILE_READ_TOKEN` can increase the API
-request limit. Use a token scoped to the public profile repository. It is sent
-only to the public Events endpoint and for language counts of repositories
-first verified as public. The profile calendar remains anonymous.
+For local refreshes, an optional `PROFILE_READ_TOKEN` can increase the request
+limit for public Events. Use a token scoped to the public profile repository.
+All other requests, including language counts and the profile calendar, remain
+anonymous.
 Use `--render` to regenerate the layout from that snapshot after editing copy or
 styling. Edit `profile.json` rather than the generated README. The first
 available project gets the full-width card and a compact mobile variant.
@@ -111,8 +111,9 @@ pages cannot verify a count, it is Unavailable. For a rate-limited request,
 the collector retries once if the required wait is at most 90 seconds. It
 honors GitHub's retry or reset headers and waits one minute for a secondary
 limit without a retry header. If requests for the remaining owned repository
-languages reach the limit, the aggregate language data is omitted. Other
-collection failures retain the last valid snapshot. No private data is fetched.
+languages reach the limit, the aggregate language data is omitted. A configured
+repository returning HTTP 404 is omitted from the next snapshot. Other collection
+failures retain the last valid snapshot. No private data is fetched.
 
 ## Assets and credits
 
