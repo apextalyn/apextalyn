@@ -638,8 +638,11 @@ def _stats_card(
         y = 74+ROW_GAP*i
         size = 11 if number is None else 14
         value = _stats_value(number)
-        if number is not None and _width(value, size) > 54:
-            value = _metric_value(number)
+        if number is not None:
+            prefix = "≥ " if label == "Contributed to" else ""
+            if _width(prefix + value, size) > 54:
+                value = _metric_value(number)
+            value = prefix + value
         body.extend([
             _icon(icon, CARD_PAD, y-14, color if number is not None else theme["muted"], 16),
             _text(CARD_PAD+21, y, label, 14, theme["muted"]),
@@ -749,7 +752,20 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         })
 
     if "owned_languages" in snapshot:
-        entries = (snapshot["owned_languages"] or {}).values()
+        owned = snapshot["owned_languages"]
+        if owned is not None:
+            if not isinstance(owned, dict) or len(owned) != info["public_repos"]:
+                raise ValueError("Language data must cover all owned public repositories")
+            by_repo = {slug.casefold(): counts for slug, counts in owned.items()}
+            if len(by_repo) != len(owned) or any(
+                _repo_parts(slug)[0].casefold() != account.casefold() or not isinstance(counts, dict)
+                for slug, counts in owned.items()
+            ):
+                raise ValueError("Expected distinct owned repositories with language counts")
+            for slug, facts in available.items():
+                if slug.startswith(account.casefold() + "/") and by_repo.get(slug) != facts["languages"]:
+                    raise ValueError("Owned and featured repository language data disagree")
+        entries = (owned or {}).values()
         scope_label = "owned public repositories"
     else:
         entries = [facts["languages"] for facts in available.values()]

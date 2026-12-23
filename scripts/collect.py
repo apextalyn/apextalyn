@@ -272,8 +272,8 @@ def _configured_names(config):
     return account, names
 
 
-def _account(name):
-    data = _object(_api_json(f"/users/{name}")[0], "the GitHub account")
+def _account(name, token=None):
+    data = _object(_api_json(f"/users/{name}", token=token)[0], "the GitHub account")
     login = data.get("login")
     if not isinstance(login, str) or login.casefold() != name.casefold():
         raise CollectError("Public GitHub account did not match profile config")
@@ -286,12 +286,12 @@ def _account(name):
     }}
 
 
-def _latest_release(path, repo):
-    record, _ = _api_json(f"{path}/releases/latest", allow_404=True)
+def _latest_release(path, repo, *, token=None):
+    record, _ = _api_json(f"{path}/releases/latest", allow_404=True, token=token)
     if record is _ABSENT:
         # GitHub's Latest endpoint excludes prereleases. Check the public list
         # before treating a missing Latest release as an empty release history.
-        releases, link = _api_json(f"{path}/releases?per_page=1")
+        releases, link = _api_json(f"{path}/releases?per_page=1", token=token)
         if not isinstance(releases, list) or len(releases) > 1 or (not releases and link):
             raise CollectError(f"Invalid public releases for {repo}")
         if not releases:
@@ -318,7 +318,7 @@ def _latest_release(path, repo):
     return {"tag": tag, "url": url}
 
 
-def _release_downloads(path, repo, today):
+def _release_downloads(path, repo, today, *, token=None):
     """Count downloads of currently attached uploaded assets across all years."""
     remaining = _DOWNLOAD_PAGE_BUDGET
 
@@ -329,7 +329,7 @@ def _release_downloads(path, repo, today):
         page = 1
         while remaining:
             remaining -= 1
-            rows, link = _api_json(f"{route}?per_page={_PER_PAGE}&page={page}")
+            rows, link = _api_json(f"{route}?per_page={_PER_PAGE}&page={page}", token=token)
             more = _has_next(link)
             if (not isinstance(rows, list) or len(rows) > _PER_PAGE
                     or (page > 1 and not rows) or (more and len(rows) != _PER_PAGE)):
@@ -384,8 +384,8 @@ def _release_downloads(path, repo, today):
     return total
 
 
-def _repository_languages(slug):
-    langs = _object(_api_json(f"/repos/{slug}/languages")[0], f"languages for {slug}")
+def _repository_languages(slug, *, token=None):
+    langs = _object(_api_json(f"/repos/{slug}/languages", token=token)[0], f"languages for {slug}")
     for lang in langs:
         if not isinstance(lang, str) or not lang or not lang.isprintable():
             raise CollectError(f"Invalid language name for {slug}")
@@ -393,10 +393,10 @@ def _repository_languages(slug):
     return dict(sorted(langs.items()))
 
 
-def _project(slug, today=None):
+def _project(slug, today=None, *, token=None):
     today = today or datetime.now(UTC).date()
     path = f"/repos/{slug}"
-    data, _ = _api_json(path, allow_404=True)
+    data, _ = _api_json(path, allow_404=True, token=token)
     if data is _ABSENT:
         return None
     data = _object(data, f"the public repository {slug}")
@@ -414,10 +414,10 @@ def _project(slug, today=None):
         "stars": _count(data, "stargazers_count", f"stars for {slug}"),
         "forks": _count(data, "forks_count", f"forks for {slug}"),
         "archived": data["archived"],
-        "latest_release": _latest_release(path, slug),
-        "languages": _repository_languages(slug),
+        "latest_release": _latest_release(path, slug, token=token),
+        "languages": _repository_languages(slug, token=token),
         "topics": topics,
-        "downloads": _release_downloads(path, slug, today),
+        "downloads": _release_downloads(path, slug, today, token=token),
     }
 
 
@@ -438,13 +438,13 @@ def _has_next(link):
     return "next" in relations
 
 
-def _owned_stars(login, expected_repos, *, canonical_repos, repo_ids):
+def _owned_stars(login, expected_repos, *, canonical_repos, repo_ids, token=None):
     seen = set()
     stars = 0
     for page in range(1, _OWNED_REPO_PAGES + 1):
         params = urlencode({"type": "owner", "sort": "full_name", "direction": "asc",
                             "per_page": _PER_PAGE, "page": page})
-        rows, link = _api_json(f"/users/{login}/repos?{params}")
+        rows, link = _api_json(f"/users/{login}/repos?{params}", token=token)
         more = _has_next(link)
         if (not isinstance(rows, list) or len(rows) > _PER_PAGE
                 or (page > 1 and not rows) or (more and len(rows) != _PER_PAGE)):
@@ -512,7 +512,7 @@ def _authored_issues(login, first, today, *, pull_requests, contribution_slugs):
             raise CollectError("A public GitHub search result did not match the issue or PR scope")
         if not first <= _day(record.get("created_at"), "an indexed issue or pull request") <= today:
             raise CollectError("GitHub issue or PR search did not match the account lifetime")
-        # Validate a repository name before using it as an anonymous public API route.
+        # Validate the repository name before using it in a public API route.
         url = record.get("repository_url")
         prefix = _API + "/repos/"
         slug = url.removeprefix(prefix) if isinstance(url, str) and url.startswith(prefix) else ""
@@ -524,14 +524,14 @@ def _authored_issues(login, first, today, *, pull_requests, contribution_slugs):
     return total if total < _SEARCH_LIMIT else None
 
 
-def _add_authored_repositories(slugs, repo_ids, contributions):
+def _add_authored_repositories(slugs, repo_ids, contributions, *, token=None):
     lookups = 0
     for slug in sorted(slugs):
         if slug not in repo_ids:
             if lookups >= _EVIDENCE_REPO_LOOKUPS:
                 continue  # This is evidence for an explicitly incomplete lower bound.
             lookups += 1
-            payload, _ = _api_json(f"/repos/{slug}", allow_404=True)
+            payload, _ = _api_json(f"/repos/{slug}", allow_404=True, token=token)
             if payload is _ABSENT:
                 continue  # A repository can disappear between search and lookup.
             repo = _object(payload, "a public issue or PR repository")
@@ -668,13 +668,14 @@ def _stats(account, token, *, today=None):
     contribution_repos = _event_repositories(login, token, first=first, today=today)
     contribution_slugs = set()
     repo_ids = {}
-    stars = _owned_stars(login, account["public_repos"], canonical_repos=canonical_repos, repo_ids=repo_ids)
+    stars = _owned_stars(login, account["public_repos"], canonical_repos=canonical_repos,
+                         repo_ids=repo_ids, token=token)
     owned_repos = tuple(repo_ids) if stars is not None else None
     commits = _unique_commits(login, first, today, canonical_repos=canonical_repos,
                               contribution_repos=contribution_repos)
     prs = _authored_issues(login, first, today, pull_requests=True, contribution_slugs=contribution_slugs)
     issues = _authored_issues(login, first, today, pull_requests=False, contribution_slugs=contribution_slugs)
-    _add_authored_repositories(contribution_slugs, repo_ids, contribution_repos)
+    _add_authored_repositories(contribution_slugs, repo_ids, contribution_repos, token=token)
     stats = {
         "start": first.isoformat(), "end": today.isoformat(),
         "stars": stars, "commits": commits, "prs": prs, "issues": issues,
@@ -683,28 +684,34 @@ def _stats(account, token, *, today=None):
     return stats, owned_repos
 
 
-def collect(config: dict, token: str | None = None) -> dict:
+def collect(config: dict, token: str | None = None, *, workflow_repo: str | None = None) -> dict:
     """Return one complete snapshot or raise CollectError; never write files.
 
-    The token, when provided, is used only for public Events. Other requests,
-    including language counts, are anonymous.
+    Only set workflow_repo with the built-in token for that repository.
+    Search and the contribution calendar always use anonymous requests.
     """
     if token is not None and (not isinstance(token, str) or not token
                               or any(not 33 <= ord(c) <= 126 for c in token)):
         raise CollectError("Invalid GitHub token")
     today = datetime.now(UTC).date()
     name, slugs = _configured_names(config)
-    account = _account(name)
+
+    def project_token(slug):
+        # GITHUB_TOKEN cannot read private data outside its workflow repository.
+        return token if workflow_repo and slug.casefold() != workflow_repo.casefold() else None
+
+    account = _account(name, token)
     projects = {}
     for slug in slugs:
-        project = _project(slug, today)
+        project = _project(slug, today, token=project_token(slug))
         if project is not None:
             projects[slug] = project
     stats, owned_repos = _stats(account, token, today=today)
     featured_languages = {slug.casefold(): facts["languages"] for slug, facts in projects.items()}
     try:
         owned_languages = None if owned_repos is None else {
-            slug: featured_languages[slug] if slug in featured_languages else _repository_languages(slug)
+            slug: featured_languages[slug] if slug in featured_languages
+            else _repository_languages(slug, token=project_token(slug))
             for slug in owned_repos
         }
     except RateLimitError:

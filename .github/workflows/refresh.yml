@@ -49,7 +49,7 @@ jobs:
         run: python -B -m unittest discover -s tests
       - name: Fetch and verify public profile data
         env:
-          PROFILE_READ_TOKEN: ${{ github.token }}
+          PROFILE_ACTIONS_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           python -B scripts/refresh.py --refresh

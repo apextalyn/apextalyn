@@ -116,14 +116,23 @@ class Sources(unittest.TestCase):
             path + "/releases/11/assets?per_page=100&page=1": [
                 {"id": 101, "state": "uploaded", "created_at": "2026-01-01T00:00:00Z", "download_count": 3}],
         }
-        requests = []
-        def api(route, **kwargs):
-            requests.append((route, kwargs.get("token")))
-            return payloads[route], None
-        with patch.object(github, "_api_json", side_effect=api), patch.object(github, "_latest_release", return_value=None):
-            data = github._project(slug, date(2026, 1, 2))
-        self.assertEqual((data["stars"], data["forks"], data["downloads"]), (45, 8, 203))
-        self.assertTrue(all(token is None for _, token in requests))
+        payloads[path + "/releases/latest"] = github._ABSENT
+        payloads[path + "/releases?per_page=1"] = []
+
+        config = {"account": "example", "projects": [{"repo": slug}]}
+        for workflow_repo, expected in ((None, None), (slug.upper(), None), ("example/example", "fixture-token")):
+            with (self.subTest(workflow_repo=workflow_repo),
+                  patch.object(github, "datetime", wraps=github.datetime) as clock,
+                  patch.object(github, "_api_json", side_effect=lambda route, **kw: (payloads[route], None)) as api,
+                  patch.object(github, "_account", return_value={}),
+                  patch.object(github, "_stats", return_value=({}, (slug,))),
+                  patch.object(github, "_profile_contributions", return_value=None)):
+                clock.now.return_value = github.datetime(2026, 1, 2)
+                data = github.collect(config, token="fixture-token", workflow_repo=workflow_repo)["projects"][slug]
+                self.assertEqual((data["stars"], data["forks"], data["downloads"]), (45, 8, 203))
+                self.assertCountEqual([call.args[0] for call in api.call_args_list], payloads.keys())
+                for call in api.call_args_list:
+                    self.assertEqual(call.kwargs.get("token"), expected, call.args[0])
 
     def test_missing_public_project_is_omitted_but_other_errors_propagate(self):
         config = {"account": "example", "projects": [{"repo": "example/missing"}]}
@@ -160,13 +169,41 @@ class Sources(unittest.TestCase):
             unrelated = generated / "user-note.svg"
             unrelated.write_bytes(b"<svg/>")
             with patch.object(refresh, "ROOT", root):
-                self.assertEqual(set(refresh.obsolete_cards({})), {f"{refresh.CARD_DIR}/{valid.name}"})
-                self.assertEqual(refresh.obsolete_cards({f"{refresh.CARD_DIR}/{valid.name}": b""}), {})
+                name = f"{refresh.CARD_DIR}/{valid.name}"
+                self.assertEqual(refresh.current_outputs({}), {name: valid.read_bytes()})
                 valid.write_bytes(b"<svg/>")
-                with self.assertRaisesRegex(ValueError, "unrecognized SVG"):
-                    refresh.obsolete_cards({})
+                for planned in ({}, {name: refresh.CARD_MARKER + b"<svg/>"}):
+                    with self.assertRaisesRegex(ValueError, "unrecognized SVG"):
+                        refresh.current_outputs(planned)
+                self.assertEqual(valid.read_bytes(), b"<svg/>")
                 self.assertEqual(unrelated.read_bytes(), b"<svg/>")
-                self.assertTrue(valid.is_file())
+
+    def test_failed_publication_restores_replaced_created_and_obsolete_files(self):
+        card = refresh.CARD_MARKER + b"<svg/>"
+        original = {"README.md": b"old", refresh.SNAPSHOT: b"old",
+                    "assets/generated/activity.svg": card, "assets/generated/stats.svg": card,
+                    "assets/generated/stats-still.svg": card}
+        planned = {"README.md": b"new", refresh.SNAPSHOT: b"new",
+                   "assets/generated/activity.svg": card + b"\n", "assets/generated/languages.svg": card}
+        for operation, target in (("replace", refresh.SNAPSHOT), ("unlink", "assets/generated/stats.svg")):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                for name, blob in original.items():
+                    (root / name).parent.mkdir(parents=True, exist_ok=True)
+                    (root / name).write_bytes(blob)
+                method = getattr(Path, operation)
+
+                def fail(path, *args, **kwargs):
+                    if (args[0] if operation == "replace" else path) == root / target:
+                        raise PermissionError("locked output")
+                    return method(path, *args, **kwargs)
+
+                with patch.object(refresh, "ROOT", root), patch.object(Path, operation, fail):
+                    with self.assertRaisesRegex(PermissionError, "locked output"):
+                        refresh.publish(planned, refresh.current_outputs(planned), original.keys() | planned.keys())
+                self.assertEqual({p.relative_to(root).as_posix(): p.read_bytes()
+                                  for p in root.rglob("*") if p.is_file()}, original)
+                self.assertFalse(list(root.glob(".refresh-*")))
 
 
 class LifetimeStats(unittest.TestCase):
@@ -230,7 +267,7 @@ class LifetimeStats(unittest.TestCase):
                                  "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
         self.assertEqual(sum(c.args[0] == "/repos/fixture-org/public" for c in api_calls.call_args_list), 1)
 
-    def test_read_token_is_limited_to_public_events(self):
+    def test_read_token_authenticates_user_routes_but_not_language_or_search_requests(self):
         login = "fixture-owner"
         repos = [{"id": i, "name": f"repo-{i}", "owner": {"login": login},
                   "private": False, "visibility": "public", "fork": False, "mirror_url": None,
@@ -258,7 +295,7 @@ class LifetimeStats(unittest.TestCase):
             snapshot = github.collect({"account": login, "projects": []}, token="fixture-token")
         self.assertEqual(len(snapshot["owned_languages"]), 60)
         for path, token in requests:
-            expected = "fixture-token" if "/events/public?" in path else None
+            expected = "fixture-token" if path.startswith("/users/") else None
             self.assertEqual(token, expected, path)
 
         def limited_api(path, **kwargs):
@@ -317,9 +354,9 @@ class LifetimeStats(unittest.TestCase):
 
     def test_rate_limit_retains_last_files(self):
         with (patch("sys.argv", ["refresh.py", "--refresh"]), patch("sys.stderr", new_callable=StringIO) as stderr,
-              patch.dict("os.environ", {"PROFILE_READ_TOKEN": "fixture-token"})):
+              patch.dict("os.environ", {"PROFILE_READ_TOKEN": "fixture-token"}, clear=True)):
             with patch.object(refresh, "collect", side_effect=CollectError("GitHub returned HTTP 429")) as collect:
-                with patch.object(refresh, "atomic_write") as write:
+                with patch.object(refresh, "publish") as write:
                     with self.assertRaises(SystemExit) as stopped:
                         refresh.main()
         self.assertEqual(stopped.exception.code, 1)
@@ -380,12 +417,13 @@ class Profile(unittest.TestCase):
             with (patch.object(refresh, "ROOT", root),
                   patch.object(refresh, "collect", return_value=self.snapshot) as collect,
                   patch("sys.stdout", new_callable=StringIO),
-                  patch.dict("os.environ", {"PROFILE_READ_TOKEN": "fixture-token"})):
+                  patch.dict("os.environ", {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "example/example",
+                                            "PROFILE_ACTIONS_TOKEN": "fixture-token"})):
                 with patch("sys.argv", ["refresh.py", "--refresh"]):
                     refresh.main()
                 with patch("sys.argv", ["refresh.py", "--check"]):
                     refresh.main()
-            collect.assert_called_once_with(config, token="fixture-token")
+            collect.assert_called_once_with(config, token="fixture-token", workflow_repo="example/example")
             self.assertEqual((root / refresh.SNAPSHOT).read_bytes(), refresh.json_bytes(self.snapshot))
             self.assertTrue((root / "README.md").is_file())
 
@@ -428,7 +466,7 @@ class Profile(unittest.TestCase):
             labels = [node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")]
             expected = ["Stars", "Commits", "PRs", "Issues", "Contributed to"]
             self.assertEqual([label for label in labels if label in expected], expected)
-            self.assertTrue({"17", "3", "0", "Unavailable", "2"}.issubset(labels))
+            self.assertTrue({"17", "3", "0", "Unavailable", "≥ 2"}.issubset(labels))
             self.assertFalse(any("YTD" in label or "UTC" in label for label in labels))
         self.assertIn(b"at least 2", changed["README.md"])
         self.assertIn(b"Unavailable", changed["README.md"])
@@ -542,12 +580,27 @@ class Profile(unittest.TestCase):
                     self.assertIn(f"--paper:{render.PALETTES['dark']['paper']};", css)
                     self.assertEqual(svg.find(f"{ns}rect").get("fill"), render.THEME["paper"])
 
+    def test_owned_languages_must_cover_distinct_owned_repositories(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot["account"]["public_repos"] = 2
+        counts = self.snapshot["owned_languages"]["example/project"]
+        for invalid in ({"example/project": counts}, {"example/project": counts, "Example/Project": counts},
+                        {"example/project": counts, "other/repo": {}}, {"example/project": {}, "example/two": {}}):
+            snapshot["owned_languages"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                refresh.outputs(self.config, snapshot)
+        snapshot["owned_languages"] = {"Example/Project": counts, "example/two": {}}
+        self.assertIn(b"1 of 2 owned public repositories", refresh.outputs(self.config, snapshot)["README.md"])
+        snapshot["owned_languages"] = None
+        self.assertIn(b"No language data", refresh.outputs(self.config, snapshot)["README.md"])
+
     def test_language_marks_share_the_chart_palette(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
         repo = config["projects"][0]["repo"]
         snapshot["projects"][repo].update(
             languages={"Rust": 400, "Lua": 300, "Python": 200, "Fixture": 100}, archived=False,
         )
+        snapshot["account"]["public_repos"] = 2
         snapshot["owned_languages"] = {
             repo: snapshot["projects"][repo]["languages"],
             f'{config["account"]}/not-featured': {"Python": 150},
@@ -709,6 +762,8 @@ class Profile(unittest.TestCase):
         project.pop("image_fit", None)
         config["projects"].append(project)
         snapshot["projects"][project["repo"]] = data
+        snapshot["account"]["public_repos"] += 1
+        snapshot["owned_languages"][project["repo"]] = data["languages"]
         output = refresh.outputs(config, snapshot)
         readme = output["README.md"]
         self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)

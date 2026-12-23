@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import stat
 import tempfile
 from hashlib import sha256
@@ -53,24 +54,6 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
-def atomic_write(path, data):
-    if path.is_file() and path.read_bytes() == data:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".refresh-", delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
-            stream.write(data)
-        except BaseException:
-            stream.close()
-            temporary.unlink(missing_ok=True)
-            raise
-    try:
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
 def outputs(config, snapshot):
     if snapshot.get("account", {}).get("login", "").casefold() != config["account"].casefold():
         raise ValueError("the saved snapshot is for another account")
@@ -88,25 +71,68 @@ def outputs(config, snapshot):
             for name, data in files.items()}
 
 
-def obsolete_cards(planned):
-    """Recognize obsolete generated SVGs without following links or deleting other files."""
+def current_outputs(planned):
+    """Check ownership before replacing or removing any existing SVG."""
+    names = set(planned)
     directory = project_path(CARD_DIR)
-    if not directory.exists():
-        return {}
-    obsolete = {}
-    for entry in directory.iterdir():
-        name = f"{CARD_DIR}/{entry.name}"
-        if name in planned or not CARD.fullmatch(name):
-            continue
+    if directory.exists():
+        names.update(f"{CARD_DIR}/{entry.name}" for entry in directory.iterdir()
+                     if CARD.fullmatch(f"{CARD_DIR}/{entry.name}"))
+    current = {}
+    for name in sorted(names):
         path = project_path(name)
+        if not path.exists():
+            continue
         if not path.is_file():
             raise ValueError(f"not an ordinary generated file: {name}")
         blob = path.read_bytes()
-        digest = sha256(blob).hexdigest()
-        if not blob.startswith(CARD_MARKER) and LEGACY_CARDS.get(name) != digest:
-            raise ValueError(f"unrecognized SVG; refusing to remove it: {name}")
-        obsolete[name] = digest
-    return obsolete
+        if (CARD.fullmatch(name) and not blob.startswith(CARD_MARKER)
+                and LEGACY_CARDS.get(name) != sha256(blob).hexdigest()):
+            raise ValueError(f"unrecognized SVG; refusing to change it: {name}")
+        current[name] = blob
+    return current
+
+
+def publish(planned, current, changed):
+    """Stage all writes, then roll back replacements and removals on failure."""
+    scratch = Path(tempfile.mkdtemp(prefix=".refresh-", dir=ROOT))
+    applied = []
+    try:
+        for name in changed:
+            path = project_path(name)
+            if name in planned:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                (scratch / path.name).write_bytes(planned[name])
+            if name in current:
+                shutil.copy2(path, scratch / (path.name + ".bak"))
+
+        for name in sorted(changed, key=lambda n: (n not in planned, n == "README.md", n)):
+            path = project_path(name)
+            if (path.read_bytes() if path.exists() else None) != current.get(name):
+                raise ValueError(f"output changed during refresh: {name}")
+            if name in planned:
+                (scratch / path.name).replace(path)
+            else:
+                path.unlink()
+            applied.append(name)
+    except BaseException:
+        failed = []
+        for name in reversed(applied):
+            try:
+                path = project_path(name)
+                if (path.read_bytes() if path.exists() else None) != planned.get(name):
+                    raise ValueError(f"output changed during rollback: {name}")
+                if name in current:
+                    (scratch / (path.name + ".bak")).replace(path)
+                else:
+                    path.unlink()
+            except (OSError, ValueError):
+                failed.append(name)
+        if failed:
+            raise RuntimeError(f"could not restore {', '.join(failed)}; recovery files kept in {scratch}")
+        shutil.rmtree(scratch)
+        raise
+    shutil.rmtree(scratch)
 
 
 def main():
@@ -118,27 +144,24 @@ def main():
     args = parser.parse_args()
     try:
         config = read_json(CONFIG)
-        snapshot = collect(config, token=os.environ.get("PROFILE_READ_TOKEN")) if args.refresh else read_json(SNAPSHOT)
+        if args.refresh:
+            if os.environ.get("GITHUB_ACTIONS") == "true" and "PROFILE_ACTIONS_TOKEN" in os.environ:
+                snapshot = collect(config, token=os.environ["PROFILE_ACTIONS_TOKEN"],
+                                   workflow_repo=os.environ["GITHUB_REPOSITORY"])
+            else:
+                snapshot = collect(config, token=os.environ.get("PROFILE_READ_TOKEN"))
+        else:
+            snapshot = read_json(SNAPSHOT)
         planned = outputs(config, snapshot)
         if args.refresh or args.check:
             planned[SNAPSHOT] = json_bytes(snapshot)
-        targets = {name: project_path(name) for name in planned}
-        obsolete = obsolete_cards(planned)
+        current = current_outputs(planned)
+        changed = {name for name in planned.keys() | current.keys() if planned.get(name) != current.get(name)}
         if args.check:
-            stale = [
-                name for name, path in targets.items()
-                if not path.is_file() or path.read_bytes() != planned[name]
-            ]
-            if stale or obsolete:
-                raise ValueError("out of date: " + ", ".join(sorted(set(stale) | obsolete.keys())))
-        else:
-            for name in sorted(planned, key=lambda value: (value == "README.md", value)):
-                atomic_write(targets[name], planned[name])
-            for name, digest in obsolete.items():
-                target = project_path(name)
-                if sha256(target.read_bytes()).hexdigest() != digest:
-                    raise ValueError(f"generated SVG changed during refresh: {name}")
-                target.unlink()
+            if changed:
+                raise ValueError("out of date: " + ", ".join(sorted(changed)))
+        elif changed:
+            publish(planned, current, changed)
         print(f"{'Verified' if args.check else 'Rendered'} {len(planned)} profile files.")
     except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
         parser.exit(1, f"error: {error}\n")

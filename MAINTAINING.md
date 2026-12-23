@@ -13,10 +13,19 @@ python -B -m unittest discover -s tests
 
 `--refresh` reads public GitHub data and updates the saved snapshot and cards.
 `--check` is read-only and uses the saved snapshot without networking.
-For local refreshes, an optional `PROFILE_READ_TOKEN` can increase the request
-limit for public Events. Use a token scoped to the public profile repository.
-All other requests, including language counts and the profile calendar, remain
-anonymous.
+For local refreshes, an optional `PROFILE_READ_TOKEN` increases the request
+limit for the account, public repository list, public Events and repository
+metadata used to verify issue and PR evidence. Scope it to the public profile
+repository. Local project requests, language counts, Search and the contribution
+calendar remain anonymous.
+
+Both write modes check existing SVGs for the generator marker or an exact
+legacy match before changing any files. They stage changes and keep backups
+under `.refresh-*/` until the update succeeds. A write or cleanup failure
+triggers rollback. If a concurrent edit or filesystem error prevents recovery,
+the error reports where to find the backups. A hard interruption can leave
+partial changes. Run `--check` before using the outputs after an interruption.
+
 Use `--render` to regenerate the layout from that snapshot after editing copy or
 styling. Edit `profile.json` rather than the generated README. The first
 available project gets the full-width card and a compact mobile variant.
@@ -44,8 +53,13 @@ Moscow time (21:00 UTC on the previous day). GitHub may delay or drop scheduled
 runs during high load. It also supports manual runs from the
 Actions tab. The job runs the offline tests before fetching profile data. It
 uses `GITHUB_TOKEN` with `contents: write` to verify the public default branch
-and publish changed generated outputs as `github-actions[bot]`. Repository
-settings allow `actions/checkout` and `actions/setup-python`.
+and publish changed generated outputs as `github-actions[bot]`. The collector
+receives this [repository-scoped token](https://docs.github.com/en/actions/concepts/security/github_token)
+as `PROFILE_ACTIONS_TOKEN`. It also uses it for project metadata, releases,
+assets and languages outside the workflow repository, where it has no private
+access. Keep that variable reserved for the built-in token. Project and language
+requests for the workflow repository itself stay anonymous. Repository settings
+allow `actions/checkout` and `actions/setup-python`.
 
 ## Statistics and rendering
 
@@ -96,7 +110,7 @@ issues are separate totals for authored public items in GitHub Search. Commits
 are unique SHA values that GitHub attributes to the account on indexed public
 default branches; copied SHAs count once and unindexed branches are not included.
 
-Contributed to shows a verified minimum of distinct public repository IDs:
+Contributed to uses ≥ to show a verified minimum of distinct public repository IDs:
 indexed authored pull requests or issues on the first result page for each
 type, indexed authored commits found only in an owned non-fork/non-mirror,
 or direct public branch pushes, opened pull requests or opened issues visible
@@ -122,7 +136,9 @@ project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
 
 Top Languages shows the current source-byte split across all owned public
-repositories, including repositories outside the Projects section. It uses
+repositories, including repositories outside the Projects section. A non-null
+`owned_languages` must include one entry per public repository, including empty
+language maps, and agree with the featured repositories owned by the account. It uses
 [GitHub's language counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages).
 The statistics chart uses a copper-led palette, and the language chart uses
 a rose-led palette. Inline bars show the same shares as the donut charts.
