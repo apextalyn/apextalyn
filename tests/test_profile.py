@@ -125,7 +125,7 @@ class Sources(unittest.TestCase):
                   patch.object(github, "datetime", wraps=github.datetime) as clock,
                   patch.object(github, "_api_json", side_effect=lambda route, **kw: (payloads[route], None)) as api,
                   patch.object(github, "_account", return_value={}),
-                  patch.object(github, "_stats", return_value=({}, (slug,))),
+                  patch.object(github, "_stats", return_value=({}, (slug,), {})),
                   patch.object(github, "_profile_contributions", return_value=None)):
                 clock.now.return_value = github.datetime(2026, 1, 2)
                 data = github.collect(config, token="fixture-token", workflow_repo=workflow_repo)["projects"][slug]
@@ -137,7 +137,7 @@ class Sources(unittest.TestCase):
     def test_missing_public_project_is_omitted_but_other_errors_propagate(self):
         config = {"account": "example", "projects": [{"repo": "example/missing"}]}
         with (patch.object(github, "_account", return_value={}),
-              patch.object(github, "_stats", return_value=({}, ())),
+              patch.object(github, "_stats", return_value=({}, (), {})),
               patch.object(github, "_profile_contributions", return_value={}),
               patch.object(github._HTTP, "open", side_effect=self.rate_response(404, {})) as request):
             self.assertEqual(github.collect(config)["projects"], {})
@@ -222,6 +222,8 @@ class LifetimeStats(unittest.TestCase):
         second = repository(12, f"{login}/other", 3)
         external = repository(13, "fixture-org/public")
         mirror = repository(14, "fixture-org/mirror")
+        fork = dict(repository(15, f"{login}/public", 1), fork=True)
+        owned_mirror = dict(repository(16, f"{login}/copy"), mirror_url="https://example.org/copy")
 
         def commit(char, repo, stamp):
             return {"author": {"login": login}, "repository": repo, "sha": char * 40,
@@ -238,36 +240,40 @@ class LifetimeStats(unittest.TestCase):
             self.assertIsNone(kw.get("token"))
             if parts.path.endswith("/events/public"):
                 event = {"id": "41", "public": True, "actor": {"login": login}, "created_at": fresh,
-                         "type": "PushEvent", "repo": {"id": 13},
+                         "type": "PushEvent", "repo": {"id": 11},
                          "payload": {"head": "f" * 40, "ref": "refs/heads/main"}}
                 watch = {**event, "id": "42", "type": "WatchEvent", "repo": {"id": 99}}
-                return [event, watch], None
+                fork_event = {**event, "id": "43", "type": "ForkEvent", "repo": {"id": 98}}
+                return [event, watch, fork_event], None
             if parts.path == f"/users/{login}/repos":
-                return [primary, second], None
+                return [primary, second, fork, owned_mirror], None
             if parts.path == "/repos/fixture-org/public":
                 return external, None
             if parts.path == "/search/commits":
                 self.assertEqual(query["q"], [f"author:{login} is:public author-date:{first}T00:00:00Z..{today}T23:59:59Z"])
                 items = [commit("a", primary, old), commit("b", primary, old),
-                         commit("b", mirror, old), commit("c", second, fresh)]
+                         commit("b", mirror, old), commit("c", second, fresh),
+                         commit("d", fork, fresh), commit("e", owned_mirror, fresh)]
             elif parts.path == "/search/issues":
                 pr = "is:pr" in query["q"][0]
                 self.assertTrue(query["q"][0].endswith(f"created:{first}..{today}"))
                 self.assertTrue(f"author:{login} is:public" in query["q"][0])
-                items = [item(101, external, pr=True)] if pr else [item(102, external), item(103, second)]
+                items = ([item(101, external, pr=True), item(104, external, pr=True)] if pr
+                         else [item(102, external), item(103, second)])
             else:
                 self.fail(f"unexpected API call (lifetime stars do not fetch timestamps): {route}")
             return {"total_count": len(items), "incomplete_results": False, "items": items}, None
 
         with patch.object(github, "_api_json", side_effect=api) as api_calls:
-            stats, owned = github._stats(
-                {"login": login, "created_at": first, "public_repos": 2}, None, today=today)
-        self.assertEqual(set(owned), {primary["full_name"].casefold(), second["full_name"].casefold()})
-        self.assertEqual(stats, {"start": first, "end": str(today), "stars": 5,
-                                 "commits": 3, "prs": 1, "issues": 2, "contributed_to": 3})
+            stats, originals, exclusions = github._stats(
+                {"login": login, "created_at": first, "public_repos": 4}, None, today=today)
+        self.assertEqual(set(originals), {primary["full_name"], second["full_name"]})
+        self.assertEqual(exclusions, {fork["full_name"]: "fork", owned_mirror["full_name"]: "mirror"})
+        self.assertEqual(stats, {"start": first, "end": str(today), "stars": 6,
+                                 "commits": 5, "prs": 2, "issues": 2, "contributed_to": 3})
         self.assertEqual(sum(c.args[0] == "/repos/fixture-org/public" for c in api_calls.call_args_list), 1)
 
-    def test_read_token_authenticates_user_routes_but_not_language_or_search_requests(self):
+    def test_only_actions_authenticates_verified_public_language_requests(self):
         login = "fixture-owner"
         repos = [{"id": i, "name": f"repo-{i}", "owner": {"login": login},
                   "private": False, "visibility": "public", "fork": False, "mirror_url": None,
@@ -298,16 +304,17 @@ class LifetimeStats(unittest.TestCase):
             expected = "fixture-token" if path.startswith("/users/") else None
             self.assertEqual(token, expected, path)
 
-        def limited_api(path, **kwargs):
-            if path == f"/repos/{login}/repo-2/languages":
-                raise github.RateLimitError("GitHub rate limit")
-            return api(path, **kwargs)
-
-        with (patch.object(github, "_api_json", side_effect=limited_api),
+        requests.clear()
+        repos[1]["fork"] = True
+        repos[2]["mirror_url"] = "https://example.org/mirror"
+        with (patch.object(github, "_api_json", side_effect=api),
               patch.object(github, "_profile_contributions", return_value=None)):
-            snapshot = github.collect({"account": login, "projects": []})
-        self.assertIsNone(snapshot["owned_languages"])
-        self.assertEqual(snapshot["stats"]["stars"], 0)
+            snapshot = github.collect({"account": login, "projects": []}, token="fixture-token",
+                                      workflow_repo=f"{login}/repo-1")
+        self.assertEqual(len(snapshot["owned_languages"]), 58)
+        self.assertEqual(snapshot["language_exclusions"], {f"{login}/repo-2": "fork", f"{login}/repo-3": "mirror"})
+        self.assertEqual([(path, token) for path, token in requests if path.endswith("/languages")],
+                         [(f"/repos/{slug}/languages", "fixture-token") for slug in snapshot["owned_languages"]])
 
         requests.clear()
         repos[0]["private"] = True
@@ -316,6 +323,29 @@ class LifetimeStats(unittest.TestCase):
             with self.assertRaisesRegex(CollectError, "outside the public scope"):
                 github.collect({"account": login, "projects": []}, token="fixture-token")
         self.assertFalse(any(path.endswith("/languages") for path, _ in requests))
+
+    def test_incomplete_ownership_data_cannot_be_used_as_language_coverage(self):
+        repo = {"id": 1, "name": "sample", "private": False, "owner": {"login": "owner"},
+                "stargazers_count": 0}
+        for flags in ({"fork": False}, {"mirror_url": None}, {"fork": 0, "mirror_url": None}):
+            with self.subTest(flags=flags), patch.object(github, "_api_json", return_value=([repo | flags], None)):
+                with self.assertRaisesRegex(CollectError, "fork or mirror"):
+                    github._owned_repositories("owner", 1)
+
+    def test_language_rate_limit_stops_refresh_before_publication(self):
+        with (patch("sys.argv", ["refresh.py", "--refresh"]), patch("sys.stderr", new_callable=StringIO) as stderr,
+              patch.dict("os.environ", {}, clear=True), patch.object(refresh, "publish") as write,
+              patch.object(refresh, "read_json", return_value={"account": "owner", "projects": []}),
+              patch.object(github, "_account", return_value={}),
+              patch.object(github, "_stats", return_value=({}, ("owner/one", "owner/two"), {})),
+              patch.object(github, "_repository_languages",
+                           side_effect=[{"Lua": 100}, github.RateLimitError("GitHub rate limit")]),
+              patch.object(github, "_profile_contributions", return_value=None)):
+            with self.assertRaises(SystemExit) as stopped:
+                refresh.main()
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("GitHub rate limit", stderr.getvalue())
+        write.assert_not_called()
 
     def test_event_repositories_deduplicate_overlapping_pages(self):
         event = {"id": "1", "public": True, "actor": {"login": "owner"},
@@ -593,6 +623,33 @@ class Profile(unittest.TestCase):
         self.assertIn(b"1 of 2 owned public repositories", refresh.outputs(self.config, snapshot)["README.md"])
         snapshot["owned_languages"] = None
         self.assertIn(b"No language data", refresh.outputs(self.config, snapshot)["README.md"])
+
+    def test_featured_fork_keeps_its_own_language_and_forks_outside_account_totals(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot["account"]["public_repos"] = 3
+        snapshot["projects"]["example/project"]["forks"] = 8
+        snapshot["language_exclusions"] = {"Example/Project": "fork", "example/copy": "mirror"}
+        snapshot["owned_languages"] = {"example/original": {"Rust": 20}}
+        files = refresh.outputs(self.config, snapshot)
+        self.assertIn(b"Forks: 8", files["README.md"])
+        self.assertIn(b"Primary language by source bytes: Lua", files["README.md"])
+        for stem in ("activity", "activity-compact"):
+            for suffix in ("", "-still"):
+                self.assertIn(b">3 public repos (1 fork)</text>", files[f"assets/generated/{stem}{suffix}.svg"])
+        for suffix in ("", "-still"):
+            chart = files[f"assets/generated/languages{suffix}.svg"]
+            self.assertIn(b"excluding forks and mirrors", chart)
+            self.assertIn(b"Rust: 100.0%", chart)
+            self.assertNotIn(b"Lua", chart)
+
+    def test_exclusions_must_be_disjoint_owned_repositories_with_a_known_reason(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot["account"]["public_repos"] = 2
+        for invalid in ({"EXAMPLE/Project": "fork"}, {"other/copy": "mirror"},
+                        {"example/copy": "unknown"}, {}, None):
+            snapshot["language_exclusions"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                refresh.outputs(self.config, snapshot)
 
     def test_language_marks_share_the_chart_palette(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)

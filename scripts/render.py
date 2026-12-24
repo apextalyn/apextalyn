@@ -434,9 +434,15 @@ def _profile_data(
     else:
         when = joined = "Join date unavailable"
     public = _count(info["public_repos"])
+    forks = sum(reason == "fork" for reason in snapshot.get("language_exclusions", {}).values())
+    if forks:
+        repositories = (f"{public:,} public {'repo' if public == 1 else 'repos'} "
+                        f"({forks:,} {'fork' if forks == 1 else 'forks'})")
+    else:
+        repositories = f"{public:,} public {'repository' if public == 1 else 'repositories'}"
     rows = [
         ("activity", f"{ytd:,} contributions in {year}" if ytd is not None else f"{year} contributions: Unavailable"),
-        ("repo", f"{public:,} public {'repository' if public == 1 else 'repositories'}"),
+        ("repo", repositories),
         ("clock", when),
     ]
     description = f"{account}. {rows[0][1]}. Currently {rows[1][1]}. {joined}."
@@ -711,6 +717,12 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
     stats_slices = [(number, color) for (_, number, _), color in zip(stats, STATS_COLORS.values()) if number]
     if stats_slices:
         stats_alt += " The chart compares the available counts displayed on this card."
+    exclusions = snapshot.get("language_exclusions", {})
+    if "language_exclusions" in snapshot and (
+        not isinstance(exclusions, dict) or not isinstance(snapshot.get("owned_languages"), dict)
+        or any(reason not in ("fork", "mirror") for reason in exclusions.values())
+    ):
+        raise ValueError("Invalid language exclusions or missing repository language counts")
     profile, months, profile_alt = _profile_data(account, info, snapshot, year)
 
     available = {repo.casefold(): facts for repo, facts in snapshot["projects"].items()}
@@ -754,19 +766,22 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
     if "owned_languages" in snapshot:
         owned = snapshot["owned_languages"]
         if owned is not None:
-            if not isinstance(owned, dict) or len(owned) != info["public_repos"]:
-                raise ValueError("Language data must cover all owned public repositories")
+            if not isinstance(owned, dict) or len(owned) + len(exclusions) != info["public_repos"]:
+                raise ValueError("Language data and exclusions must cover all owned public repositories")
             by_repo = {slug.casefold(): counts for slug, counts in owned.items()}
-            if len(by_repo) != len(owned) or any(
-                _repo_parts(slug)[0].casefold() != account.casefold() or not isinstance(counts, dict)
-                for slug, counts in owned.items()
-            ):
+            excluded = {slug.casefold() for slug in exclusions}
+            if (len(by_repo.keys() | excluded) != info["public_repos"]
+                    or any(_repo_parts(slug)[0].casefold() != account.casefold() for slug in (*owned, *exclusions))
+                    or any(not isinstance(counts, dict) for counts in owned.values())):
                 raise ValueError("Expected distinct owned repositories with language counts")
             for slug, facts in available.items():
-                if slug.startswith(account.casefold() + "/") and by_repo.get(slug) != facts["languages"]:
+                if (slug.startswith(account.casefold() + "/") and slug not in excluded
+                        and by_repo.get(slug) != facts["languages"]):
                     raise ValueError("Owned and featured repository language data disagree")
         entries = (owned or {}).values()
         scope_label = "owned public repositories"
+        if "language_exclusions" in snapshot:
+            scope_label += " excluding forks and mirrors"
     else:
         entries = [facts["languages"] for facts in available.values()]
         scope_label = "featured public repositories"

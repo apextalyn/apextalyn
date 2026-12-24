@@ -438,7 +438,9 @@ def _has_next(link):
     return "next" in relations
 
 
-def _owned_stars(login, expected_repos, *, canonical_repos, repo_ids, token=None):
+def _owned_repositories(login, expected_repos, *, token=None):
+    repo_ids = {}
+    exclusions = {}
     seen = set()
     stars = 0
     for page in range(1, _OWNED_REPO_PAGES + 1):
@@ -462,14 +464,18 @@ def _owned_stars(login, expected_repos, *, canonical_repos, repo_ids, token=None
                 raise CollectError("The owned repository list changed during pagination")
             seen.add(repo_id)
             repo_ids[slug] = repo_id
-            if value.get("fork") is False and value.get("mirror_url", _ABSENT) is None:
-                canonical_repos.add(repo_id)
+            fork = value.get("fork")
+            mirror = value.get("mirror_url", _ABSENT)
+            if type(fork) is not bool or (mirror is not None and (not isinstance(mirror, str) or not mirror)):
+                raise CollectError(f"Invalid fork or mirror metadata for {slug}")
+            if fork or mirror is not None:
+                exclusions[slug] = "fork" if fork else "mirror"
             stars += _count(value, "stargazers_count", "an owned public repository")
         if not more:
             if len(seen) != expected_repos:
                 raise CollectError("GitHub account and owned public repository totals disagree")
-            return stars
-    return None  # The configured page budget cannot prove a complete total.
+            return stars, repo_ids, exclusions
+    raise CollectError("Public repository list exceeds the collection page budget")
 
 
 def _search_page(kind, query, *, per_page=1, page=1, sort="created"):
@@ -664,14 +670,11 @@ def _stats(account, token, *, today=None):
     first = date.fromisoformat(account["created_at"])
     if first > today:
         raise CollectError("The Stats window ends before the GitHub account was created")
-    canonical_repos = set()
     contribution_repos = _event_repositories(login, token, first=first, today=today)
     contribution_slugs = set()
-    repo_ids = {}
-    stars = _owned_stars(login, account["public_repos"], canonical_repos=canonical_repos,
-                         repo_ids=repo_ids, token=token)
-    owned_repos = tuple(repo_ids) if stars is not None else None
-    commits = _unique_commits(login, first, today, canonical_repos=canonical_repos,
+    stars, repo_ids, exclusions = _owned_repositories(login, account["public_repos"], token=token)
+    originals = {slug: rid for slug, rid in repo_ids.items() if slug not in exclusions}
+    commits = _unique_commits(login, first, today, canonical_repos=set(originals.values()),
                               contribution_repos=contribution_repos)
     prs = _authored_issues(login, first, today, pull_requests=True, contribution_slugs=contribution_slugs)
     issues = _authored_issues(login, first, today, pull_requests=False, contribution_slugs=contribution_slugs)
@@ -681,7 +684,7 @@ def _stats(account, token, *, today=None):
         "stars": stars, "commits": commits, "prs": prs, "issues": issues,
         "contributed_to": len(contribution_repos) or None,
     }
-    return stats, owned_repos
+    return stats, tuple(originals), exclusions
 
 
 def collect(config: dict, token: str | None = None, *, workflow_repo: str | None = None) -> dict:
@@ -706,16 +709,15 @@ def collect(config: dict, token: str | None = None, *, workflow_repo: str | None
         project = _project(slug, today, token=project_token(slug))
         if project is not None:
             projects[slug] = project
-    stats, owned_repos = _stats(account, token, today=today)
+    stats, originals, exclusions = _stats(account, token, today=today)
     featured_languages = {slug.casefold(): facts["languages"] for slug, facts in projects.items()}
-    try:
-        owned_languages = None if owned_repos is None else {
-            slug: featured_languages[slug] if slug in featured_languages
-            else _repository_languages(slug, token=project_token(slug))
-            for slug in owned_repos
-        }
-    except RateLimitError:
-        owned_languages = None  # An incomplete language total cannot be verified.
+    # The owned list has verified public visibility, including for the workflow repository.
+    owned_languages = {
+        slug: featured_languages[slug] if slug in featured_languages
+        else _repository_languages(slug, token=token if workflow_repo else None)
+        for slug in originals
+    }
     contributions = _profile_contributions(name, today)
     return {"account": account, "projects": projects, "stats": stats,
-            "contributions": contributions, "owned_languages": owned_languages}
+            "contributions": contributions, "owned_languages": owned_languages,
+            "language_exclusions": exclusions}

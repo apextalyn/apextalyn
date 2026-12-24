@@ -55,11 +55,14 @@ Actions tab. The job runs the offline tests before fetching profile data. It
 uses `GITHUB_TOKEN` with `contents: write` to verify the public default branch
 and publish changed generated outputs as `github-actions[bot]`. The collector
 receives this [repository-scoped token](https://docs.github.com/en/actions/concepts/security/github_token)
-as `PROFILE_ACTIONS_TOKEN`. It also uses it for project metadata, releases,
-assets and languages outside the workflow repository, where it has no private
-access. Keep that variable reserved for the built-in token. Project and language
-requests for the workflow repository itself stay anonymous. Repository settings
-allow `actions/checkout` and `actions/setup-python`.
+as `PROFILE_ACTIONS_TOKEN`. Keep that variable reserved for the built-in token.
+The collector uses it for featured projects outside the workflow repository,
+where it has no private access. It also uses it for language requests after
+the public repository list confirms ownership and visibility, including for
+the profile repository. If the workflow repository is itself a featured
+project, the collector fetches that card's data anonymously. Search and the
+calendar stay anonymous. Repository settings allow `actions/checkout` and
+`actions/setup-python`.
 
 ## Statistics and rendering
 
@@ -75,12 +78,14 @@ nonzero count in the full public calendar, including the previous year when
 applicable. These are counts GitHub shows publicly; a profile may
 include anonymized totals if its owner enables them. The generator does not
 authenticate to the page or fetch private repository details. The public Users
-API supplies the join date and current public repository count, which are not
-annual activity metrics.
+API supplies the join date and current public repository count. The Activity
+card shows how many of those repositories are forks when the account owns any.
+This is a current count, independent of the annual calendar.
 
 Project counts use current public repository totals, not the current calendar
-year. Stars and forks use GitHub's repository counters (removed stars and forks
-are not retained). Downloads sum [GitHub download counters](https://docs.github.com/en/rest/releases/assets#list-release-assets)
+year. Stars and forks use GitHub's repository counters. A fork of another
+project increases the account's repository count. Only forks of the featured
+project affect its own Forks counter. Downloads sum [GitHub download counters](https://docs.github.com/en/rest/releases/assets#list-release-assets)
 on currently available uploaded assets on published releases across all years.
 Deleted files, source archives, clones, unique users and Mod Portal downloads
 are not counted. A verified zero is shown; unavailable or incomplete totals
@@ -108,7 +113,8 @@ are the current stars on all owned public repositories; stars that were
 removed and repositories that are no longer public are not included. PRs and
 issues are separate totals for authored public items in GitHub Search. Commits
 are unique SHA values that GitHub attributes to the account on indexed public
-default branches; copied SHAs count once and unindexed branches are not included.
+default branches. Copied SHAs count once. A pull request from a fork counts
+as soon as GitHub indexes it, even while the commits are on an unindexed branch.
 
 Contributed to uses ≥ to show a verified minimum of distinct public repository IDs:
 indexed authored pull requests or issues on the first result page for each
@@ -116,7 +122,9 @@ type, indexed authored commits found only in an owned non-fork/non-mirror,
 or direct public branch pushes, opened pull requests or opened issues visible
 in the recent Events feed. Public repository lookups for PR and issue evidence
 are bounded. A copied commit alone is not evidence of activity in another repo.
-The sources are deduplicated, and no evidence is shown as Unavailable, not zero.
+Two PRs against the same upstream repository contribute two PRs and one
+repository. Creating a fork alone adds no repository to this measure.
+The sources are deduplicated. With no evidence the card shows Unavailable.
 
 [GitHub Search](https://docs.github.com/en/rest/search/search) exposes indexed
 public records with search and pagination limits; [public Events](https://docs.github.com/en/rest/activity/events)
@@ -124,10 +132,10 @@ provide recent evidence only, not a lifetime event log. When the available
 pages cannot verify a count, it is Unavailable. For a rate-limited request,
 the collector retries once if the required wait is at most 90 seconds. It
 honors GitHub's retry or reset headers and waits one minute for a secondary
-limit without a retry header. If requests for the remaining owned repository
-languages reach the limit, the aggregate language data is omitted. A configured
-repository returning HTTP 404 is omitted from the next snapshot. Other collection
-failures retain the last valid snapshot. No private data is fetched.
+limit without a retry header. A persistent rate limit, including during
+language collection, stops the refresh before publication. The last complete
+snapshot and cards remain together. A configured repository returning HTTP
+404 is omitted from the next snapshot. No private data is fetched.
 
 ## Assets and credits
 
@@ -135,11 +143,14 @@ The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
 project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
 show a logo at its original proportions without a crop or frame.
 
-Top Languages shows the current source-byte split across all owned public
-repositories, including repositories outside the Projects section. A non-null
-`owned_languages` must include one entry per public repository, including empty
-language maps, and agree with the featured repositories owned by the account. It uses
-[GitHub's language counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages).
+Top Languages sums [GitHub's language byte counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages)
+across owned public repositories, excluding forks and mirrors. This includes
+repositories outside the Projects section. The counts cover all authors.
+Each public repository must appear exactly once in the snapshot, either in
+`owned_languages` (including empty maps) or in `language_exclusions` with
+reason `fork` or `mirror`. An eligible featured project reuses the same counts
+for both cards. A featured fork keeps its own language label without adding
+the upstream code to Top Languages.
 The statistics chart uses a copper-led palette, and the language chart uses
 a rose-led palette. Inline bars show the same shares as the donut charts.
 The language legend and the project language markers share the same colors
