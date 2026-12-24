@@ -340,7 +340,6 @@
       0,
       0,
       0,
-      0,
       1,
       1,
       0,
@@ -372,32 +371,33 @@
       25,
       10,
       1,
-      1
+      7,
+      0
     ],
-    "end": "2026-12-23",
-    "start": "2025-12-24"
+    "end": "2026-12-24",
+    "start": "2025-12-25"
   },
   "owned_languages": {
     "apextalyn/aether-architect": {
-      "Lua": 1230509,
-      "Python": 114258
+      "Lua": 1243035,
+      "Python": 118029
     },
     "apextalyn/apextalyn": {
-      "Python": 131870
+      "Python": 138564
     }
   },
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 55,
+      "downloads": 61,
       "forks": 0,
       "languages": {
-        "Lua": 1230509,
-        "Python": 114258
+        "Lua": 1243035,
+        "Python": 118029
       },
       "latest_release": {
-        "tag": "v0.7.2",
-        "url": "https://github.com/apextalyn/aether-architect/releases/tag/v0.7.2"
+        "tag": "v0.7.4",
+        "url": "https://github.com/apextalyn/aether-architect/releases/tag/v0.7.4"
       },
       "stars": 2,
       "topics": [
@@ -410,9 +410,9 @@
     }
   },
   "stats": {
-    "commits": 76,
+    "commits": 83,
     "contributed_to": 2,
-    "end": "2026-12-23",
+    "end": "2026-12-24",
     "issues": 0,
     "prs": 0,
     "stars": 2,
