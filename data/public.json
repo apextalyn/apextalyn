@@ -4,7 +4,7 @@
     "followers": 2,
     "following": 1,
     "login": "apextalyn",
-    "public_repos": 2
+    "public_repos": 3
   },
   "contributions": {
     "days": [
@@ -372,20 +372,12 @@
       10,
       1,
       7,
-      0
+      4
     ],
     "end": "2026-12-24",
     "start": "2025-12-25"
   },
-  "owned_languages": {
-    "apextalyn/aether-architect": {
-      "Lua": 1243035,
-      "Python": 118029
-    },
-    "apextalyn/apextalyn": {
-      "Python": 138564
-    }
-  },
+  "owned_languages": null,
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
@@ -410,11 +402,11 @@
     }
   },
   "stats": {
-    "commits": 83,
-    "contributed_to": 2,
+    "commits": 84,
+    "contributed_to": 3,
     "end": "2026-12-24",
     "issues": 0,
-    "prs": 0,
+    "prs": 2,
     "stars": 2,
     "start": "2025-12-05"
   }
