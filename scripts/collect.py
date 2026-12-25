@@ -322,14 +322,19 @@ def _release_downloads(path, repo, today, *, token=None):
     """Count downloads of currently attached uploaded assets across all years."""
     remaining = _DOWNLOAD_PAGE_BUDGET
 
-    def listing(route, kind):
+    def listing(route, kind, embedded=None):
         nonlocal remaining
         context = f"public {kind} for {repo}"
         result = {}
         page = 1
-        while remaining:
-            remaining -= 1
-            rows, link = _api_json(f"{route}?per_page={_PER_PAGE}&page={page}", token=token)
+        while True:
+            if embedded is not None:
+                rows, link = embedded, None
+            elif remaining:
+                remaining -= 1
+                rows, link = _api_json(f"{route}?per_page={_PER_PAGE}&page={page}", token=token)
+            else:
+                return None  # The configured page budget cannot prove a complete total.
             more = _has_next(link)
             if (not isinstance(rows, list) or len(rows) > _PER_PAGE
                     or (page > 1 and not rows) or (more and len(rows) != _PER_PAGE)):
@@ -343,12 +348,11 @@ def _release_downloads(path, repo, today, *, token=None):
             if not more:
                 return result
             page += 1
-        return None  # The configured page budget cannot prove a complete total.
 
     releases = listing(f"{path}/releases", "releases")
     if releases is None:
         return None
-    published = []
+    published = {}
     for release_id, release in releases.items():
         if release.get("draft") is True:
             continue
@@ -356,14 +360,18 @@ def _release_downloads(path, repo, today, *, token=None):
             raise CollectError(f"Invalid public release status for {repo}")
         if _day(release.get("published_at"), "a public release") > today:
             raise CollectError(f"GitHub returned a public release dated after the snapshot for {repo}")
-        published.append(release_id)
-    if len(published) > remaining:
-        return None  # Each published release requires at least one asset page.
+        assets = release.get("assets")
+        # Recheck missing lists and lists large enough to fill GitHub's default 30-item page.
+        if isinstance(assets, list) and len(assets) >= 30:
+            assets = None
+        published[release_id] = assets
+    if sum(assets is None for assets in published.values()) > remaining:
+        return None
 
     seen = set()
     total = 0
-    for release_id in published:
-        assets = listing(f"{path}/releases/{release_id}/assets", "release assets")
+    for release_id, embedded in published.items():
+        assets = listing(f"{path}/releases/{release_id}/assets", "release assets", embedded)
         if assets is None:
             return None
         for asset_id, asset in assets.items():

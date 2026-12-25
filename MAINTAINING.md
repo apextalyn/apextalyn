@@ -13,6 +13,8 @@ python -B -m unittest discover -s tests
 
 `--refresh` reads public GitHub data and updates the saved snapshot and cards.
 `--check` is read-only and uses the saved snapshot without networking.
+[Check profile](.github/workflows/check.yml) runs the tests and `--check` on
+pushes and pull requests with read-only access.
 For local refreshes, an optional `PROFILE_READ_TOKEN` increases the request
 limit for the account, public repository list, public Events and repository
 metadata used to verify issue and PR evidence. Scope it to the public profile
@@ -21,10 +23,12 @@ calendar remain anonymous.
 
 Both write modes check existing SVGs for the generator marker or an exact
 legacy match before changing any files. They stage changes and keep backups
-under `.refresh-*/` until the update succeeds. A write or cleanup failure
-triggers rollback. If a concurrent edit or filesystem error prevents recovery,
-the error reports where to find the backups. A hard interruption can leave
-partial changes. Run `--check` before using the outputs after an interruption.
+under `.refresh-*/`. Failed output writes or removals trigger rollback.
+If recovery fails, the error identifies the backup directory. If final
+cleanup fails after a successful update, the command exits nonzero and
+reports the temporary directory. The updated files stay in place.
+A hard interruption can leave partial changes. Run `--check` before using
+the outputs after an interruption.
 
 Use `--render` to regenerate the layout from that snapshot after editing copy or
 styling. Edit `profile.json` rather than the generated README. The first
@@ -43,8 +47,8 @@ With Chromium and PowerShell 7 installed, render the light and dark previews:
 python -B scripts/preview.py
 ```
 
-Use `--width 390` to preview a narrow layout. Both screenshots are written to
-the ignored `previews/` directory.
+The default width is 1280 px. Use `--width 390` for the compact layout.
+Both screenshots are written to the ignored `previews/` directory.
 
 ## Automatic updates
 

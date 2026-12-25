@@ -133,7 +133,7 @@ def capture(chrome, width, env, scratch, markdown, theme):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", help="path to an installed Chromium-based browser")
-    parser.add_argument("--width", type=int, default=960, help="preview viewport in pixels")
+    parser.add_argument("--width", type=int, default=1280, help="preview viewport in pixels")
     args = parser.parse_args()
     chrome = browser_path(args.chrome)
     if chrome is None:

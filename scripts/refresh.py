@@ -132,7 +132,10 @@ def publish(planned, current, changed):
             raise RuntimeError(f"could not restore {', '.join(failed)}; recovery files kept in {scratch}")
         shutil.rmtree(scratch)
         raise
-    shutil.rmtree(scratch)
+    try:
+        shutil.rmtree(scratch)
+    except OSError as error:
+        raise RuntimeError(f"profile files updated, but could not remove {scratch}: {error}") from error
 
 
 def main():

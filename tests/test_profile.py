@@ -159,6 +159,32 @@ class Sources(unittest.TestCase):
             self.assertIsNone(github._release_downloads("/repos/example/repo", "example/repo",
                                                        date(2026, 1, 2)))
 
+    def test_downloads_use_embedded_assets_across_release_pages(self):
+        stamp = "2026-01-01T00:00:00Z"
+        releases = [
+            {"id": i, "draft": False, "published_at": stamp,
+             "assets": [{"id": i, "state": "uploaded", "created_at": stamp, "download_count": 2}]}
+            for i in range(1, 102)
+        ]
+        pages = [(releases[:100], '<page2>; rel="next"'), (releases[100:] + [{"id": 102, "draft": True}], None)]
+        with patch.object(github, "_api_json", side_effect=pages) as api:
+            self.assertEqual(github._release_downloads("/repos/example/repo", "example/repo",
+                                                       date(2026, 1, 2)), 202)
+            self.assertEqual(api.call_count, 2)
+
+    def test_downloads_recheck_a_full_asset_page_without_publishing_a_partial_sum(self):
+        stamp = "2026-01-01T00:00:00Z"
+        assets = [{"id": i, "state": "uploaded", "created_at": stamp, "download_count": 1}
+                  for i in range(1, 102)]
+        release = {"id": 10, "draft": False, "published_at": stamp, "assets": assets[:30]}
+        pages = [([release], None), (assets[:100], '<page2>; rel="next"'), (assets[100:], None)]
+        for budget, expected in ((2, None), (3, 101)):
+            with (self.subTest(budget=budget), patch.object(github, "_DOWNLOAD_PAGE_BUDGET", budget),
+                  patch.object(github, "_api_json", side_effect=pages) as api):
+                self.assertEqual(github._release_downloads("/repos/example/repo", "example/repo",
+                                                           date(2026, 1, 2)), expected)
+                self.assertEqual(api.call_count, budget)
+
     def test_cleanup_recognizes_only_its_generated_files(self):
         with tempfile.TemporaryDirectory(prefix=".profile-test-", dir=refresh.ROOT) as folder:
             root = Path(folder)
@@ -204,6 +230,17 @@ class Sources(unittest.TestCase):
                 self.assertEqual({p.relative_to(root).as_posix(): p.read_bytes()
                                   for p in root.rglob("*") if p.is_file()}, original)
                 self.assertFalse(list(root.glob(".refresh-*")))
+
+    def test_failed_final_cleanup_reports_the_directory_and_keeps_updated_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            readme = root / "README.md"
+            readme.write_bytes(b"old")
+            with (patch.object(refresh, "ROOT", root),
+                  patch.object(refresh.shutil, "rmtree", side_effect=PermissionError("locked"))):
+                with self.assertRaisesRegex(RuntimeError, r"updated.*\.refresh-.*locked"):
+                    refresh.publish({"README.md": b"new"}, {"README.md": b"old"}, {"README.md"})
+            self.assertEqual(readme.read_bytes(), b"new")
 
 
 class LifetimeStats(unittest.TestCase):
