@@ -339,7 +339,6 @@
       0,
       0,
       0,
-      0,
       1,
       1,
       0,
@@ -372,10 +371,11 @@
       10,
       1,
       7,
-      5
+      5,
+      0
     ],
-    "end": "2026-12-24",
-    "start": "2025-12-25"
+    "end": "2026-12-25",
+    "start": "2025-12-26"
   },
   "language_exclusions": {
     "apextalyn/armada": "fork"
@@ -386,7 +386,7 @@
       "Python": 118029
     },
     "apextalyn/apextalyn": {
-      "Python": 138564
+      "Python": 143830
     }
   },
   "projects": {
@@ -415,7 +415,7 @@
   "stats": {
     "commits": 85,
     "contributed_to": 3,
-    "end": "2026-12-24",
+    "end": "2026-12-25",
     "issues": 0,
     "prs": 2,
     "stars": 2,
