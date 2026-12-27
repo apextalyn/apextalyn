@@ -31,10 +31,11 @@ A hard interruption can leave partial changes. Run `--check` before using
 the outputs after an interruption.
 
 Use `--render` to regenerate the layout from that snapshot after editing copy or
-styling. Edit `profile.json` rather than the generated README. The first
-available project gets the full-width card and a compact mobile variant.
-Add projects in `profile.json` and keep their original images and credits in
-`assets/source/` and `image_alt`, respectively. The generated README,
+styling. Edit `profile.json` rather than the generated README. Projects share
+rows of two equal cards that wrap on narrow screens, like the Stats cards.
+A single available project gets a full-width card and a compact mobile variant.
+Add projects in `profile.json`, keep raster images in `assets/source/`, and
+describe them in `image_alt`. Record sources and credits below. The generated README,
 the SVG cards under `assets/generated/`, and the snapshot at
 `data/public.json` are committed so GitHub can serve the profile as soon as
 the branch updates.
@@ -144,8 +145,17 @@ snapshot and cards remain together. A configured repository returning HTTP
 ## Assets and credits
 
 The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
-project's own thumbnail. Set `image_fit` to `contain` in `profile.json` to
-show a logo at its original proportions without a crop or frame.
+project's own thumbnail.
+
+The [Ashenmere ASCII logo](assets/source/ashenmere.png) is a transparent
+256 × 256 PNG rendered from [Graphite Slide (`assets/readme-logo.svg`)](https://github.com/apextalyn/ashenmere-ascii/blob/67cf0a96cd4ff785dfc8bda7d82c96f3fa64885a/assets/readme-logo.svg)
+by [apextalyn](https://github.com/apextalyn), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+To update it, render the full SVG in Chromium with a transparent background
+and save the PNG locally. Routine statistics refreshes use the saved PNG.
+
+Set `image_fit` to `contain` in `profile.json` to show a logo at its original
+proportions without a crop or frame.
 
 Top Languages sums [GitHub's language byte counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages)
 across owned public repositories, excluding forks and mirrors. This includes

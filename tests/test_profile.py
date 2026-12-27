@@ -760,11 +760,13 @@ class Profile(unittest.TestCase):
         sample = dict(config["projects"][0])
         sample["repo"] = config["account"] + "/unavailable-fixture"
         sample["title"] = "Unavailable fixture"
-        config["projects"].append(sample)
+        config["projects"].insert(0, sample)
         output = refresh.outputs(config, self.snapshot)
         self.assertNotIn(b"unavailable-fixture", output["README.md"])
         self.assertNotIn(b"Unavailable fixture", b"".join(output.values()))
         self.assertFalse(any("unavailable-fixture" in path for path in output))
+        self.assertIn(b"project-1-project-wide.svg", output["README.md"])
+        self.assertIn(b"project-1-project-compact.svg", output["README.md"])
 
     def test_verified_project_badges_and_static_motion_fallback(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
@@ -844,15 +846,14 @@ class Profile(unittest.TestCase):
                     self.assertTrue(metrics and labels)
                     self.assertEqual(len({node.get("y") for node in metrics + labels}), 1)
 
-    def test_future_second_project_has_its_own_link_and_card(self):
+    def test_two_projects_share_a_row_with_equal_cards_and_separate_links(self):
         config, snapshot = copy.deepcopy(self.config), copy.deepcopy(self.snapshot)
         project = dict(config["projects"][0])
-        if project["repo"] not in snapshot["projects"]:
-            self.skipTest("the primary project is not present in the saved public snapshot")
         data = copy.deepcopy(snapshot["projects"][project["repo"]])
-        data["latest_release"] = None
+        data.update(latest_release=None, languages={"Rust": 200}, topics=["ascii-art", "windows"])
         project["repo"] = config["account"] + "/project-layout-fixture"
         project["title"] = "Layout fixture"
+        project["tags"] = data["topics"]
         project.pop("image_fit", None)
         config["projects"].append(project)
         snapshot["projects"][project["repo"]] = data
@@ -860,8 +861,25 @@ class Profile(unittest.TestCase):
         snapshot["owned_languages"][project["repo"]] = data["languages"]
         output = refresh.outputs(config, snapshot)
         readme = output["README.md"]
-        self.assertIn(b"https://github.com/" + project["repo"].encode(), readme)
-        self.assertIn(b"https://github.com/" + config["projects"][0]["repo"].encode(), readme)
+        projects = readme.partition(b"## Activity")[0].decode("utf-8")
+        self.assertEqual(projects.count('<p align="center">'), 1)
+        self.assertNotIn("-wide.svg", projects)
+        links = [line for line in projects.splitlines() if line.startswith("<a ")]
+        self.assertEqual(len(links), 2)
+        for i, (source, link) in enumerate(zip(config["projects"], links), 1):
+            repo = source["repo"]
+            stem = f"{refresh.CARD_DIR}/project-{i}-{repo.split('/')[1]}"
+            self.assertIn(f'<a href="https://github.com/{repo}">', link)
+            self.assertIn(f'<img src="{stem}.svg" width="348" alt="{source["title"]}.', link)
+            self.assertIn(f'media="(prefers-reduced-motion: reduce)" srcset="{stem}-still.svg"', link)
+            for suffix in ("", "-still"):
+                svg = ET.fromstring(output[f"{stem}{suffix}.svg"])
+                self.assertEqual((svg.get("width"), svg.get("height")), ("348", "234"))
+                self.assertEqual(svg.find("{*}title").text, source["title"])
+                self.assertEqual(svg.find(".//{*}animateTransform") is not None, suffix == "")
+                tags = svg.findall('.//{*}g[@class="repo-topics"]/{*}text')
+                self.assertEqual([tag.text for tag in tags], source["tags"])
+        self.assertIn("Topics: ascii-art, windows. Primary language by source bytes: Rust.", links[1])
         markers = (b"## Projects", b"project-1-",
                    b"project-2-", b"## Activity", b"activity.svg", b"## Stats", b"stats.svg", b"languages.svg")
         offsets = [readme.index(marker) for marker in markers]

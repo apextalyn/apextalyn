@@ -9,6 +9,15 @@
       "image": "assets/source/aether-architect-logo.png",
       "image_alt": "Aether Architect logo with factory machines drawn on a blue blueprint.",
       "image_fit": "contain"
+    },
+    {
+      "repo": "apextalyn/ashenmere-ascii",
+      "title": "Ashenmere ASCII",
+      "summary": "Turn images, animations and video into ASCII art on Windows.",
+      "tags": ["ascii-art", "windows"],
+      "image": "assets/source/ashenmere.png",
+      "image_alt": "Ashenmere ASCII Graphite Slide logo with a camera outlined in cream lines and gold ASCII characters.",
+      "image_fit": "contain"
     }
   ]
 }

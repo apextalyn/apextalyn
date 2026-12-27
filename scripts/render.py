@@ -805,6 +805,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         "<!-- Generated from the local verified snapshot; edit profile configuration instead. -->",
     ]
     tiles = []
+    single_project = len(projects) == 1
     for i, project in enumerate(projects):
         stem = f'project-{i+1}-{project["slug"]}'
         project_stats = [
@@ -827,9 +828,9 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         if project["thumbnail"]:
             metadata += " " + project["thumbnail"][1]
         motion = not project["archived"]
-        layouts = ((f"{stem}-compact", COMPACT_MEDIA, False), (f"{stem}-wide", "", True)) if i == 0 else (
-            (stem, "", False),
-        )
+        layouts = ((stem, "", False),)
+        if single_project:
+            layouts = ((f"{stem}-compact", COMPACT_MEDIA, False), (f"{stem}-wide", "", True))
         sources = []
         language_color = colors.get(project["language"], THEME["muted"])
         for variant, media, wide in layouts:
@@ -840,7 +841,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
                 sources.append(f'<source media="{still_media}" srcset="{OUT}/{variant}-still.svg">')
             if media:
                 sources.append(f'<source media="{media}" srcset="{OUT}/{variant}.svg">')
-        image = _picture(layouts[-1][0], metadata, source="".join(sources))
+        image = _picture(layouts[-1][0], metadata, None if single_project else PAIR_CARD_WIDTH, source="".join(sources))
         tiles.append(f'<a href="{escape(project["repo"])}">{image}</a>')
 
     for stem, compact in (("activity", False), ("activity-compact", True)):
@@ -874,8 +875,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         intro = _plain(config.get("intro", ""))
         if intro:
             readme.append(f"<p>{escape(intro)}</p>")
-        readme.append(_centered_row(tiles[:1]))
-        for i in range(1, len(tiles), 2):
+        for i in range(0, len(tiles), 2):
             readme.append(_centered_row(tiles[i:i+2]))
     readme.extend([
         "## Activity",
