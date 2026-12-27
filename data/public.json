@@ -4,11 +4,10 @@
     "followers": 3,
     "following": 1,
     "login": "apextalyn",
-    "public_repos": 3
+    "public_repos": 4
   },
   "contributions": {
     "days": [
-      0,
       0,
       0,
       0,
@@ -372,35 +371,45 @@
       7,
       5,
       3,
-      0
+      6,
+      3
     ],
-    "end": "2026-12-26",
-    "start": "2025-12-27"
+    "end": "2026-12-27",
+    "start": "2025-12-28"
   },
   "language_exclusions": {
     "apextalyn/armada": "fork"
   },
   "owned_languages": {
     "apextalyn/aether-architect": {
-      "Lua": 1242337,
-      "Python": 129120
+      "Lua": 1296895,
+      "Python": 131122
     },
     "apextalyn/apextalyn": {
       "Python": 146684
+    },
+    "apextalyn/ashenmere-ascii": {
+      "C": 43198,
+      "HLSL": 3862,
+      "PowerShell": 41692,
+      "Python": 88924,
+      "Rust": 275064,
+      "Shell": 2116,
+      "Slint": 53554
     }
   },
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 63,
+      "downloads": 80,
       "forks": 0,
       "languages": {
-        "Lua": 1242337,
-        "Python": 129120
+        "Lua": 1296895,
+        "Python": 131122
       },
       "latest_release": {
-        "tag": "v0.7.4",
-        "url": "https://github.com/apextalyn/aether-architect/releases/tag/v0.7.4"
+        "tag": "v0.8.0",
+        "url": "https://github.com/apextalyn/aether-architect/releases/tag/v0.8.0"
       },
       "stars": 2,
       "topics": [
@@ -413,11 +422,11 @@
     }
   },
   "stats": {
-    "commits": 88,
-    "contributed_to": 3,
-    "end": "2026-12-26",
+    "commits": 95,
+    "contributed_to": 4,
+    "end": "2026-12-27",
     "issues": 0,
-    "prs": 2,
+    "prs": 3,
     "stars": 3,
     "start": "2025-12-05"
   }
