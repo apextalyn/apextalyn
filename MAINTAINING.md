@@ -144,15 +144,17 @@ snapshot and cards remain together. A configured repository returning HTTP
 
 ## Assets and credits
 
-The [Aether Architect logo](assets/source/aether-architect-logo.png) is the
-project's own thumbnail.
+The cards use transparent 512 × 512 PNG exports of the project logos.
 
-The [Ashenmere ASCII logo](assets/source/ashenmere.png) is a transparent
-256 × 256 PNG rendered from [Graphite Slide (`assets/readme-logo.svg`)](https://github.com/apextalyn/ashenmere-ascii/blob/67cf0a96cd4ff785dfc8bda7d82c96f3fa64885a/assets/readme-logo.svg)
-by [apextalyn](https://github.com/apextalyn), licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-To update it, render the full SVG in Chromium with a transparent background
-and save the PNG locally. Routine statistics refreshes use the saved PNG.
+- [Aether Architect](assets/source/aether-architect-logo.png) · [SVG source](https://github.com/apextalyn/aether-architect/blob/main/assets/logo.svg)
+- [Ashenmere ASCII](assets/source/ashenmere.png) · [SVG source](https://github.com/apextalyn/ashenmere-ascii/blob/main/assets/logo.svg)
+  by [apextalyn](https://github.com/apextalyn), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  See the [project notice](https://github.com/apextalyn/ashenmere-ascii/blob/main/NOTICE.md).
+
+When a logo changes, replace its local PNG, update `image_alt` in
+`profile.json`, and run `python -B scripts/refresh.py --render`.
+Routine statistics refreshes reuse the saved PNGs.
 
 Set `image_fit` to `contain` in `profile.json` to show a logo at its original
 proportions without a crop or frame. Set `accent` to `blue` or `gold` to match

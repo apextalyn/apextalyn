@@ -8,7 +8,7 @@
       "accent": "blue",
       "tags": ["factorio", "blueprints"],
       "image": "assets/source/aether-architect-logo.png",
-      "image_alt": "Aether Architect logo with factory machines drawn on a blue blueprint.",
+      "image_alt": "A conveyor loop connects two assembly machines on a blue grid.",
       "image_fit": "contain"
     },
     {
@@ -18,7 +18,7 @@
       "accent": "gold",
       "tags": ["ascii-art", "windows"],
       "image": "assets/source/ashenmere.png",
-      "image_alt": "Ashenmere ASCII Graphite Slide logo with a camera outlined in cream lines and gold ASCII characters.",
+      "image_alt": "Hash and plus signs form the right half of the sun above two mountain peaks.",
       "image_fit": "contain"
     }
   ]
