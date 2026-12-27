@@ -155,7 +155,8 @@ To update it, render the full SVG in Chromium with a transparent background
 and save the PNG locally. Routine statistics refreshes use the saved PNG.
 
 Set `image_fit` to `contain` in `profile.json` to show a logo at its original
-proportions without a crop or frame.
+proportions without a crop or frame. Set `accent` to `blue` or `gold` to match
+the product in both themes. Omit it to use the profile accent.
 
 Top Languages sums [GitHub's language byte counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages)
 across owned public repositories, excluding forks and mirrors. This includes

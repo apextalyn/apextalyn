@@ -817,6 +817,19 @@ class Profile(unittest.TestCase):
         self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}.svg"])
 
+    def test_project_accent_is_shared_by_animated_and_still_cards(self):
+        config = copy.deepcopy(self.config)
+        project = config["projects"][0]
+        for accent in ("blue", "gold"):
+            project["accent"] = accent
+            for name, card in refresh.outputs(config, self.snapshot).items():
+                if "/project-" in name:
+                    title = next(t for t in ET.fromstring(card).findall(".//{*}text") if t.text == project["title"])
+                    self.assertEqual(title.get("fill"), render.THEME[accent])
+        project["accent"] = "url(#other)"
+        with self.assertRaisesRegex(ValueError, "accent"):
+            refresh.outputs(config, self.snapshot)
+
     def test_native_card_aspects_and_thumbnail_boundary(self):
         files = refresh.outputs(self.config, self.snapshot)
         ns = "{http://www.w3.org/2000/svg}"
@@ -836,7 +849,7 @@ class Profile(unittest.TestCase):
                     image = svg.find(f".//{ns}image")
                     if image is not None:
                         self.assertEqual(tuple(image.get(n) for n in ("x", "y", "width", "height")),
-                                         ("560", "54", "128", "128") if "-wide" in name else ("210", "119", "108", "74"))
+                                         ("560", "54", "128", "128") if "-wide" in name else ("258", "33", "60", "60"))
                         self.assertEqual(image.get("preserveAspectRatio"), "xMidYMid meet")
                         self.assertIsNone(image.get("clip-path"))
                         self.assertTrue(image.get("href").startswith("data:image/png;base64,"))

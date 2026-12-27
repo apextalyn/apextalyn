@@ -30,15 +30,17 @@ INVALID_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff
 FONT = "Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
 PALETTES = {
     "dark": {
-        "paper": "#0D1117", "ink": "#F3F4F7", "muted": "#A9B2BD",
-        "rule": "#3B4652", "track": "#212A34", "chip": "#261912",
+        "paper": "#171A20", "ink": "#F3F4F7", "muted": "#BDC5CF",
+        "rule": "#39404B", "track": "#29303A", "chip": "#252A32",
+        "blue": "#7DDAFF", "gold": "#F1C697",
         "accent": "#DB8966", "accent_ink": "#DB8966",
         "copper": "#C98269", "ochre": "#C9A265", "olive": "#A4AE85",
         "slate": "#93A5B0", "mauve": "#A994AA", "rose": "#C58D9B", "sand": "#CAB190",
     },
     "light": {
-        "paper": "#FFFAF7", "ink": "#230500", "muted": "#574943",
-        "rule": "#D9CDC6", "track": "#EEE3DD", "chip": "#F6E5DD",
+        "paper": "#FAFBFC", "ink": "#1F2328", "muted": "#454E5A",
+        "rule": "#D0D7DE", "track": "#E3E7EC", "chip": "#ECF0F4",
+        "blue": "#116197", "gold": "#8C511F",
         "accent": "#DB8966", "accent_ink": "#A14C32",
         "copper": "#A05D46", "ochre": "#8A642D", "olive": "#606F4B",
         "slate": "#586D77", "mauve": "#795B7A", "rose": "#925E6F", "sand": "#826649",
@@ -293,7 +295,7 @@ def _metric_value(count: int) -> str:
 
 def _project_card(project: dict, language_color: str, description: str, *, motion: bool, wide: bool) -> bytes:
     width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 234)
-    theme = THEME
+    theme = {**THEME, "accent_ink": project["accent"]}
     thumb = project["thumbnail"]
     contain_image = project["image_fit"] == "contain"
     left = CARD_PAD
@@ -301,6 +303,10 @@ def _project_card(project: dict, language_color: str, description: str, *, motio
     summary_y, summary_size, summary_spacing = (112, 16, 22) if wide else (98, 13, 17)
     topics_y, footer_y = (153, 202) if wide else (139, 212)
     photo_x, photo_y, photo_h = (491, 54, 128) if wide else (210, 119, 74)
+    if thumb and contain_image and not wide:
+        photo_x, photo_y, photo_h = width - CARD_PAD - 60, 33, 60
+        summary_y, summary_size, summary_spacing = 110, 14, 19
+        topics_y = 151
     photo_w = width - CARD_PAD - photo_x
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="{CARD_RADIUS}"/></clipPath>'
@@ -330,7 +336,7 @@ def _project_card(project: dict, language_color: str, description: str, *, motio
         right = symbol_x-13
 
     limit = photo_x-15 if thumb else width-left
-    title_limit = limit if wide else width-left
+    title_limit = limit if wide or contain_image else width-left
     elements.append(_text(left, title_y, _short(project["title"], title_limit-left, title_size),
                           title_size, theme["accent_ink"], bold=True))
     summary_limit = limit if wide else width-left
@@ -748,6 +754,9 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
         image_fit = source.get("image_fit", "cover")
         if image_fit not in ("contain", "cover"):
             raise ValueError("Thumbnail fit must be contain or cover")
+        accent = source.get("accent", "accent_ink")
+        if accent not in ("blue", "gold", "accent_ink"):
+            raise ValueError("Unknown project accent")
         metrics = {}
         for name in ("stars", "forks", "downloads"):
             value = facts[name]
@@ -759,7 +768,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             "tags": _topic_tags(facts.get("topics"), source.get("tags", [])), **metrics,
             "release": _released_url(repo, facts["latest_release"]) if facts["latest_release"] else None,
             "thumbnail": thumbnail,
-            "image_fit": image_fit,
+            "image_fit": image_fit, "accent": THEME[accent],
             "language": language,
         })
 

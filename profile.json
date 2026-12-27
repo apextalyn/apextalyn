@@ -4,7 +4,8 @@
     {
       "repo": "apextalyn/aether-architect",
       "title": "Aether Architect",
-      "summary": "Plan production in Factorio and generate factory blueprints from target rates.",
+      "summary": "Turn target production rates into factory blueprints in Factorio.",
+      "accent": "blue",
       "tags": ["factorio", "blueprints"],
       "image": "assets/source/aether-architect-logo.png",
       "image_alt": "Aether Architect logo with factory machines drawn on a blue blueprint.",
@@ -14,6 +15,7 @@
       "repo": "apextalyn/ashenmere-ascii",
       "title": "Ashenmere ASCII",
       "summary": "Turn images, animations and video into ASCII art on Windows.",
+      "accent": "gold",
       "tags": ["ascii-art", "windows"],
       "image": "assets/source/ashenmere.png",
       "image_alt": "Ashenmere ASCII Graphite Slide logo with a camera outlined in cream lines and gold ASCII characters.",
