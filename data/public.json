@@ -372,7 +372,7 @@
       5,
       3,
       6,
-      10
+      23
     ],
     "end": "2026-12-27",
     "start": "2025-12-28"
@@ -383,10 +383,10 @@
   "owned_languages": {
     "apextalyn/aether-architect": {
       "Lua": 1296895,
-      "Python": 131122
+      "Python": 131106
     },
     "apextalyn/apextalyn": {
-      "Python": 146684
+      "Python": 148190
     },
     "apextalyn/ashenmere-ascii": {
       "C": 43198,
@@ -401,11 +401,11 @@
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 82,
+      "downloads": 86,
       "forks": 0,
       "languages": {
         "Lua": 1296895,
-        "Python": 131122
+        "Python": 131106
       },
       "latest_release": {
         "tag": "v0.8.0",
@@ -422,7 +422,7 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 13,
+      "downloads": 20,
       "forks": 0,
       "languages": {
         "C": 43198,
@@ -437,7 +437,7 @@
         "tag": "v0.1.1",
         "url": "https://github.com/apextalyn/ashenmere-ascii/releases/tag/v0.1.1"
       },
-      "stars": 2,
+      "stars": 3,
       "topics": [
         "ascii-art",
         "ffmpeg",
@@ -451,12 +451,12 @@
     }
   },
   "stats": {
-    "commits": 102,
+    "commits": 115,
     "contributed_to": 4,
     "end": "2026-12-27",
     "issues": 0,
     "prs": 3,
-    "stars": 6,
+    "stars": 7,
     "start": "2025-12-05"
   }
 }
