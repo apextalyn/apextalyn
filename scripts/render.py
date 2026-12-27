@@ -388,7 +388,6 @@ def _profile_data(
 ) -> tuple[list[tuple[str, str]], list[tuple[str, int]], str]:
     window = snapshot.get("contributions")
     months = Counter()
-    ytd = None
     last = None
 
     if window is not None:
@@ -401,6 +400,7 @@ def _profile_data(
             raise ValueError("The contribution calendar must cover the current UTC year to date")
         last = next((end - timedelta(days=i) for i, count in enumerate(reversed(days)) if count), None)
         ytd = sum(days[(january-start).days:])
+        activity = f"{ytd:,} {'contribution' if ytd == 1 else 'contributions'} in {year}"
         for i, count in enumerate(days[(january-start).days:]):
             day = january + timedelta(days=i)
             months[day.isoformat()[:7]] += count
@@ -410,6 +410,7 @@ def _profile_data(
             + ", ".join(f"{month}: {count:,}" for month, count in months.items()) + "."
         )
     else:
+        activity = f"{year} contributions: Unavailable"
         calendar = "Annual contribution calendar unavailable."
 
     creation = info.get("created_at")
@@ -427,7 +428,7 @@ def _profile_data(
     else:
         repositories = f"{public:,} public {'repository' if public == 1 else 'repositories'}"
     rows = [
-        ("activity", f"{ytd:,} contributions in {year}" if ytd is not None else f"{year} contributions: Unavailable"),
+        ("activity", activity),
         ("repo", repositories),
         ("clock", when),
     ]

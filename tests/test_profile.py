@@ -492,7 +492,7 @@ class Profile(unittest.TestCase):
                     refresh.main()
             collect.assert_called_once_with(config, token="fixture-token", workflow_repo="example/example")
             self.assertEqual((root / refresh.SNAPSHOT).read_bytes(), refresh.json_bytes(self.snapshot))
-            self.assertTrue((root / "README.md").is_file())
+            self.assertIn(b"1 contribution in 2026", (root / "README.md").read_bytes())
 
     def test_saved_outputs_are_current_and_inert(self):
         config = refresh.read_json(refresh.CONFIG)
@@ -593,6 +593,7 @@ class Profile(unittest.TestCase):
         for name in ("activity.svg", "activity-compact.svg"):
             card = ET.fromstring(files[f"assets/generated/{name}"])
             labels = [node.text for node in card.iter(ns+"text")]
+            self.assertIn("0 contributions in 2027", labels)
             joined = next(i for i, label in enumerate(labels) if label.startswith("Joined "))
             self.assertEqual(labels[joined+1], "Last contribution · Dec 31 2026")
         days[-5] = 0
