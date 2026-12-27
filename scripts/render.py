@@ -651,7 +651,7 @@ def _language_card(
 ) -> bytes:
     heading = "Top Languages"
     total_bytes = sum(amount for _, amount in languages)
-    body = [_text(CARD_PAD, 40, heading, 22, THEME["gold"])]
+    body = [_text(CARD_PAD, 40, heading, 22, THEME["blue"])]
     if not total_bytes:
         description = "No language data in this snapshot."
         body.append(_text(CARD_PAD, 74, description, 14, THEME["muted"]))

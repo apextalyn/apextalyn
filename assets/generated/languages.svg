@@ -5,7 +5,7 @@
 <style>@media (prefers-color-scheme: dark){svg{--paper:#171A20;--ink:#F3F4F7;--muted:#BDC5CF;--rule:#39404B;--track:#29303A;--chip:#252A32;--blue:#80D9FF;--gold:#F1C697;--blue_panel:#10365D;--gold_panel:#453024;--accent_ink:#DB8966;--copper:#C98269;--ochre:#C9A265;--olive:#A4AE85;--slate:#93A5B0;--mauve:#A994AA;--rose:#C58D9B;}}</style>
 <rect x="0" y="0" width="348" height="200" rx="6" fill="var(--paper,#FAFBFC)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
-<text x="30" y="40" font-size="22" fill="var(--gold,#80491E)">Top Languages</text>
+<text x="30" y="40" font-size="22" fill="var(--blue,#075988)">Top Languages</text>
 <circle cx="38" cy="69" r="4" fill="var(--gold,#80491E)"/>
 <text x="51" y="74" font-size="14" fill="var(--muted,#454E5A)">Lua</text>
 <text x="160" y="74" font-size="14" fill="var(--muted,#454E5A)">62.3%</text>
