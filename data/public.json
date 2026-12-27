@@ -4,7 +4,7 @@
     "followers": 3,
     "following": 1,
     "login": "apextalyn",
-    "public_repos": 4
+    "public_repos": 5
   },
   "contributions": {
     "days": [
@@ -372,28 +372,29 @@
       5,
       3,
       6,
-      23
+      30
     ],
     "end": "2026-12-27",
     "start": "2025-12-28"
   },
   "language_exclusions": {
-    "apextalyn/armada": "fork"
+    "apextalyn/armada": "fork",
+    "apextalyn/legendary": "fork"
   },
   "owned_languages": {
     "apextalyn/aether-architect": {
-      "Lua": 1296895,
-      "Python": 131106
+      "Lua": 1296989,
+      "Python": 132686
     },
     "apextalyn/apextalyn": {
-      "Python": 148190
+      "Python": 148323
     },
     "apextalyn/ashenmere-ascii": {
       "C": 43198,
       "HLSL": 3862,
       "PowerShell": 41692,
-      "Python": 88924,
-      "Rust": 275064,
+      "Python": 88947,
+      "Rust": 277703,
       "Shell": 2116,
       "Slint": 53554
     }
@@ -401,11 +402,11 @@
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 86,
+      "downloads": 97,
       "forks": 0,
       "languages": {
-        "Lua": 1296895,
-        "Python": 131106
+        "Lua": 1296989,
+        "Python": 132686
       },
       "latest_release": {
         "tag": "v0.8.0",
@@ -422,20 +423,20 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 20,
+      "downloads": 31,
       "forks": 0,
       "languages": {
         "C": 43198,
         "HLSL": 3862,
         "PowerShell": 41692,
-        "Python": 88924,
-        "Rust": 275064,
+        "Python": 88947,
+        "Rust": 277703,
         "Shell": 2116,
         "Slint": 53554
       },
       "latest_release": {
-        "tag": "v0.1.1",
-        "url": "https://github.com/apextalyn/ashenmere-ascii/releases/tag/v0.1.1"
+        "tag": "v0.1.2",
+        "url": "https://github.com/apextalyn/ashenmere-ascii/releases/tag/v0.1.2"
       },
       "stars": 3,
       "topics": [
@@ -451,11 +452,11 @@
     }
   },
   "stats": {
-    "commits": 115,
-    "contributed_to": 4,
+    "commits": 119,
+    "contributed_to": 5,
     "end": "2026-12-27",
     "issues": 0,
-    "prs": 3,
+    "prs": 5,
     "stars": 7,
     "start": "2025-12-05"
   }
