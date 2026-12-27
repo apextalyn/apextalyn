@@ -103,10 +103,10 @@ topics up to its layout limit. The card footer shows the primary language by
 source bytes and the latest verified release when available. The system's
 reduced-motion preference selects still versions. Archived projects and local
 PNG previews are still. The SVGs use the page's color scheme, and the compact
-Activity layout is selected independently based on viewport width. The same
-highlight sweeps over the active project ribbon, the Activity curve and both
-donut charts on a nine-second loop when the viewer allows motion. The active
-project ribbon labels scroll left independently of the highlight.
+Activity layout is selected independently based on viewport width. Each project
+shows its status once. When the viewer allows motion, a highlight follows
+the top edge of active cards, the Activity curve and both donut charts on
+a nine-second loop.
 
 GitHub Stats covers the account's creation date through the Stats snapshot
 in UTC, separately from the calendar-year Activity chart and current project counters.
@@ -166,7 +166,7 @@ Each public repository must appear exactly once in the snapshot, either in
 reason `fork` or `mirror`. An eligible featured project reuses the same counts
 for both cards. A featured fork keeps its own language label without adding
 the upstream code to Top Languages.
-The statistics chart uses a copper-led palette, and the language chart uses
-a rose-led palette. Inline bars show the same shares as the donut charts.
+The charts use blue for commits and gold for the top language.
+Inline bars show the same shares as the donut charts.
 The language legend and the project language markers share the same colors
 in each theme. The grouped Other segment uses a neutral color.

@@ -1,4 +1,4 @@
-"""Render the Tangerine Graphite profile from a verified, local snapshot."""
+"""Render the GitHub profile from a verified, local snapshot."""
 
 from base64 import b64encode
 from collections import Counter
@@ -21,7 +21,6 @@ DONUT_CENTER = (PAIR_CARD_WIDTH-80, 108)
 DONUT_OUTER, DONUT_INNER = 44, 26
 CARD_PAD = 30
 CARD_RADIUS = 6
-STATUS_HEIGHT = 24
 ROW_GAP = 25.2
 HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
@@ -32,18 +31,20 @@ PALETTES = {
     "dark": {
         "paper": "#171A20", "ink": "#F3F4F7", "muted": "#BDC5CF",
         "rule": "#39404B", "track": "#29303A", "chip": "#252A32",
-        "blue": "#7DDAFF", "gold": "#F1C697",
-        "accent": "#DB8966", "accent_ink": "#DB8966",
+        "blue": "#80D9FF", "gold": "#F1C697",
+        "blue_panel": "#10365D", "gold_panel": "#453024",
+        "accent_ink": "#DB8966",
         "copper": "#C98269", "ochre": "#C9A265", "olive": "#A4AE85",
-        "slate": "#93A5B0", "mauve": "#A994AA", "rose": "#C58D9B", "sand": "#CAB190",
+        "slate": "#93A5B0", "mauve": "#A994AA", "rose": "#C58D9B",
     },
     "light": {
         "paper": "#FAFBFC", "ink": "#1F2328", "muted": "#454E5A",
         "rule": "#D0D7DE", "track": "#E3E7EC", "chip": "#ECF0F4",
-        "blue": "#116197", "gold": "#8C511F",
-        "accent": "#DB8966", "accent_ink": "#A14C32",
+        "blue": "#075988", "gold": "#80491E",
+        "blue_panel": "#DAEFFF", "gold_panel": "#F9E6D1",
+        "accent_ink": "#A14C32",
         "copper": "#A05D46", "ochre": "#8A642D", "olive": "#606F4B",
-        "slate": "#586D77", "mauve": "#795B7A", "rose": "#925E6F", "sand": "#826649",
+        "slate": "#586D77", "mauve": "#795B7A", "rose": "#925E6F",
     },
 }
 # SVG images inherit the GitHub page's color-scheme, including manually selected themes.
@@ -57,10 +58,10 @@ THEME_STYLE = (
                        if THEME[role] != PALETTES["light"][role])
     + '}}</style>'
 )
-LANGUAGE_COLORS = tuple(THEME[role] for role in ("rose", "sand", "slate", "olive", "copper"))
+LANGUAGE_COLORS = tuple(THEME[role] for role in ("gold", "rose", "slate", "olive", "copper"))
 STATS_COLORS = {
     icon: THEME[role] for icon, role in (
-        ("star", "ochre"), ("commit", "copper"), ("pull", "slate"), ("issue", "mauve"), ("repo", "olive"),
+        ("star", "ochre"), ("commit", "blue"), ("pull", "slate"), ("issue", "mauve"), ("repo", "olive"),
     )
 }
 ICONS = {
@@ -234,41 +235,18 @@ def _sheen(left: float, right: float) -> str:
     )
 
 
-def _tape(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]:
+def _project_status(width: int, archived: bool, theme: dict, *, motion: bool) -> list[str]:
     label = "Archived" if archived else "Active"
-    band, ink = (theme["track"], theme["muted"]) if archived else (theme["chip"], theme["accent_ink"])
-    repeats = max(1, width//112)
-    step = width/repeats
-    moving = motion and not archived
-    items = [_rect(0, 0, width, STATUS_HEIGHT, band)]
-    items.append('<g clip-path="url(#status-stripe)" aria-hidden="true">')
-    if moving:
+    ink = theme["muted"] if archived else theme["accent_ink"]
+    items = [
+        f'<circle cx="{CARD_PAD+4}" cy="26" r="4" fill="{ink}"/>',
+        _text(CARD_PAD+15, 30, label, 12, ink, bold=True),
+    ]
+    if motion and not archived:
         items.extend([
             _sheen(0, width),
-            f'<rect class="sheen" display="none" width="{width}" height="{STATUS_HEIGHT}" '
-            'fill="url(#sheen)" opacity="0.16"/>',
-            '<style>@media (prefers-reduced-motion: no-preference){'
-            '.status-labels{animation:status-scroll 3s linear infinite}'
-            '.status-seam{display:inline}}'
-            f'@keyframes status-scroll{{to{{transform:translateX(-{step:g}px)}}}}</style>',
+            f'<rect class="sheen" display="none" width="{width}" height="3" fill="url(#sheen)" opacity="0.7"/>',
         ])
-    labels_class = ' class="status-labels"' if moving else ""
-    items.append(f'<g{labels_class} text-anchor="middle">')
-    if moving:
-        items.append(f'<circle class="status-seam" display="none" cx="0" cy="12" r="1.25" fill="{ink}"/>')
-    for i in range(repeats):
-        items.append(_text((i+0.5)*step, 16, label, 12, ink, bold=True))
-        if i < repeats-1:
-            items.append(f'<circle cx="{(i+1)*step:g}" cy="12" r="1.25" fill="{ink}"/>')
-    if moving:
-        items.extend([
-            '<g class="status-seam" display="none">',
-            f'<circle cx="{width}" cy="12" r="1.25" fill="{ink}"/>',
-            _text(width+step/2, 16, label, 12, ink, bold=True),
-            f'<circle cx="{width+step:g}" cy="12" r="1.25" fill="{ink}"/>',
-            '</g>',
-        ])
-    items.extend(["</g>", "</g>"])
     return items
 
 
@@ -295,7 +273,7 @@ def _metric_value(count: int) -> str:
 
 def _project_card(project: dict, language_color: str, description: str, *, motion: bool, wide: bool) -> bytes:
     width, height = (PROFILE_WIDTH, 224) if wide else (PAIR_CARD_WIDTH, 234)
-    theme = {**THEME, "accent_ink": project["accent"]}
+    theme = {**THEME, "accent_ink": project["accent"], "chip": project["tint"]}
     thumb = project["thumbnail"]
     contain_image = project["image_fit"] == "contain"
     left = CARD_PAD
@@ -310,11 +288,13 @@ def _project_card(project: dict, language_color: str, description: str, *, motio
     photo_w = width - CARD_PAD - photo_x
     elements = [
         f'<defs><clipPath id="tile"><rect width="{width}" height="{height}" rx="{CARD_RADIUS}"/></clipPath>'
-        f'<clipPath id="status-stripe"><rect width="{width}" height="{STATUS_HEIGHT}"/></clipPath>'
         f'<clipPath id="thumbnail"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" rx="6"/>'
-        '</clipPath></defs>',
+        '</clipPath><linearGradient id="tint" x1="0" y1="1" x2="1" y2="0">'
+        f'<stop stop-color="{theme["chip"]}" stop-opacity="0.08"/>'
+        f'<stop offset="1" stop-color="{theme["chip"]}" stop-opacity="0.86"/></linearGradient></defs>',
         '<g clip-path="url(#tile)">',
-        *_tape(width, project["archived"], theme, motion=motion),
+        _rect(0, 0, width, height, "url(#tint)"),
+        *_project_status(width, project["archived"], theme, motion=motion),
     ]
     right = width-left
     metrics = [
@@ -377,7 +357,7 @@ def _project_card(project: dict, language_color: str, description: str, *, motio
         elements.append('<g class="repo-topics" aria-hidden="true">')
         for tag, chip_width in chips:
             elements.extend([
-                _rect(x, topics_y, chip_width, 20, theme["chip"], 10),
+                _rect(x, topics_y, chip_width, 20, theme["chip"], 5),
                 f'<text x="{x+chip_width/2:g}" y="{topics_y+14}" text-anchor="middle" font-size="{size}" '
                 f'fill="{theme["accent_ink"]}">{escape(tag)}</text>',
             ])
@@ -496,7 +476,7 @@ def _profile_card(
     limit = width-CARD_PAD-info_x if compact else left-info_x-16
     body = []
     theme = THEME
-    body.append(_text(CARD_PAD, 40, _short(account, limit+21, 22), 22, theme["accent_ink"]))
+    body.append(_text(CARD_PAD, 40, _short(account, limit+21, 22), 22, theme["blue"]))
     for i, (icon, label) in enumerate(rows):
         y = first_y+i*row_gap
         size = 13 if icon == "calendar" and not compact else 14
@@ -535,16 +515,16 @@ def _profile_card(
         body.extend([
             f'<defs><linearGradient id="activity-intensity" gradientUnits="userSpaceOnUse" '
             f'x1="0" x2="0" y1="{baseline}" y2="{top}">'
-            f'<stop offset="0" stop-color="{theme["accent"]}" stop-opacity="0.10"/>'
-            f'<stop offset="0.48" stop-color="{theme["accent"]}" stop-opacity="0.45"/>'
-            f'<stop offset="1" stop-color="{theme["accent_ink"]}" stop-opacity="0.98"/>'
+            f'<stop offset="0" stop-color="{theme["blue"]}" stop-opacity="0.10"/>'
+            f'<stop offset="0.48" stop-color="{theme["blue"]}" stop-opacity="0.45"/>'
+            f'<stop offset="1" stop-color="{theme["blue"]}" stop-opacity="0.98"/>'
             '</linearGradient></defs>',
             f'<path class="contributions-area" d="{rail}V{baseline}H{points[0][0]:.3f}Z" fill="url(#activity-intensity)"/>',
-            f'<path class="contributions-line" d="{rail}" fill="none" stroke="{theme["accent_ink"]}" stroke-width="1"/>',
+            f'<path class="contributions-line" d="{rail}" fill="none" stroke="{theme["blue"]}" stroke-width="1"/>',
         ])
     elif peak:
         x, y = points[0]
-        body.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2" fill="{theme["accent_ink"]}"/>')
+        body.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2" fill="{theme["blue"]}"/>')
 
     if motion and peak and len(points) > 1:
         body.extend([
@@ -644,7 +624,7 @@ def _stats_card(
 ) -> bytes:
     theme = THEME
     heading = "GitHub Stats"
-    body = [_text(CARD_PAD, 40, heading, 22, theme["accent_ink"])]
+    body = [_text(CARD_PAD, 40, heading, 22, theme["blue"])]
     total = sum(value for value, _ in slices)
     for i, ((icon, color), (label, number, _)) in enumerate(zip(STATS_COLORS.items(), rows)):
         y = 74+ROW_GAP*i
@@ -671,7 +651,7 @@ def _language_card(
 ) -> bytes:
     heading = "Top Languages"
     total_bytes = sum(amount for _, amount in languages)
-    body = [_text(CARD_PAD, 40, heading, 22, THEME["accent_ink"])]
+    body = [_text(CARD_PAD, 40, heading, 22, THEME["gold"])]
     if not total_bytes:
         description = "No language data in this snapshot."
         body.append(_text(CARD_PAD, 74, description, 14, THEME["muted"]))
@@ -769,6 +749,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             "release": _released_url(repo, facts["latest_release"]) if facts["latest_release"] else None,
             "thumbnail": thumbnail,
             "image_fit": image_fit, "accent": THEME[accent],
+            "tint": THEME.get(f"{accent}_panel", THEME["chip"]),
             "language": language,
         })
 

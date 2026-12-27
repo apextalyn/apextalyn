@@ -731,8 +731,8 @@ class Profile(unittest.TestCase):
         right_ring = languages.find(ns+"circle")
         for field in ("cx", "cy", "r", "stroke-width"):
             self.assertEqual(left_ring.get(field), right_ring.get(field))
-        self.assertEqual(left_ring.get("stroke"), render.THEME["copper"])
-        self.assertEqual(right_ring.get("stroke"), render.THEME["rose"])
+        self.assertEqual(left_ring.get("stroke"), render.STATS_COLORS["commit"])
+        self.assertEqual(right_ring.get("stroke"), render.LANGUAGE_COLORS[0])
         self.assertIsNone(stats.find(ns+"text"))
         self.assertIsNone(languages.find(ns+"text"))
         for stem in ("stats", "languages"):
@@ -784,18 +784,14 @@ class Profile(unittest.TestCase):
         for variant in ("wide", "compact"):
             animated = ET.fromstring(outputs[f"{stem}-{variant}.svg"])
             static = ET.fromstring(outputs[f"{stem}-{variant}-still.svg"])
-            width = int(animated.get("width"))
-            step = width / max(1, width // 112)
-            self.assertIn(f"translateX(-{step:g}px)", ET.tostring(animated, encoding="unicode"))
+            labels = [node.text for node in animated.iter(ns+"text")]
+            self.assertEqual(labels.count("Active"), 1)
             self.assertIsNotNone(animated.find(f".//{ns}animateTransform"))
             self.assertIn("prefers-reduced-motion: no-preference", ET.tostring(animated, encoding="unicode"))
-            stripe = animated.find(f".//{ns}g[@clip-path='url(#status-stripe)']")
-            labels = stripe.find(f"{ns}g[@class='status-labels']")
-            del labels.attrib["class"]
-            for parent in (stripe, labels):
-                for child in list(parent):
-                    if child.tag in {f"{ns}style", f"{ns}defs"} or child.get("class") in {"sheen", "status-seam"}:
-                        parent.remove(child)
+            tile = animated.find(f".//{ns}g[@clip-path='url(#tile)']")
+            for child in list(tile):
+                if child.tag in {ns+"style", ns+"defs"} or child.get("class") == "sheen":
+                    tile.remove(child)
             self.assertEqual(ET.tostring(animated), ET.tostring(static))
         self.assertIn(b'class="repo-metric-download"', still)
         self.assertIn(b'published release assets: 0</title>', still)
@@ -813,6 +809,8 @@ class Profile(unittest.TestCase):
         snapshot["projects"][repo].update(downloads=None, stars=None, archived=True)
         archived = refresh.outputs(config, snapshot)
         self.assertNotIn(f"{prefix}-still.svg", archived)
+        self.assertIn(b">Archived</text>", archived[f"{prefix}.svg"])
+        self.assertNotIn(b">Active</text>", archived[f"{prefix}.svg"])
         self.assertNotIn(b'<animateTransform', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-download"', archived[f"{prefix}.svg"])
         self.assertNotIn(b'class="repo-metric-star"', archived[f"{prefix}.svg"])

@@ -2,18 +2,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="348" height="200" viewBox="0 0 348 200" role="img" aria-labelledby="card-title card-description">
 <title id="card-title">Top Languages</title>
 <desc id="card-description">Language share by source bytes in 3 of 3 owned public repositories excluding forks and mirrors. Lua: 62.3% (1,296,895 bytes); Python: 17.6% (366,730 bytes); Rust: 13.2% (275,064 bytes); Slint: 2.6% (53,554 bytes); Other: 4.4% (90,868 bytes)</desc>
-<style>@media (prefers-color-scheme: dark){svg{--paper:#171A20;--ink:#F3F4F7;--muted:#BDC5CF;--rule:#39404B;--track:#29303A;--chip:#252A32;--blue:#7DDAFF;--gold:#F1C697;--accent_ink:#DB8966;--copper:#C98269;--ochre:#C9A265;--olive:#A4AE85;--slate:#93A5B0;--mauve:#A994AA;--rose:#C58D9B;--sand:#CAB190;}}</style>
+<style>@media (prefers-color-scheme: dark){svg{--paper:#171A20;--ink:#F3F4F7;--muted:#BDC5CF;--rule:#39404B;--track:#29303A;--chip:#252A32;--blue:#80D9FF;--gold:#F1C697;--blue_panel:#10365D;--gold_panel:#453024;--accent_ink:#DB8966;--copper:#C98269;--ochre:#C9A265;--olive:#A4AE85;--slate:#93A5B0;--mauve:#A994AA;--rose:#C58D9B;}}</style>
 <rect x="0" y="0" width="348" height="200" rx="6" fill="var(--paper,#FAFBFC)"/>
 <g font-family="Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
-<text x="30" y="40" font-size="22" fill="var(--accent_ink,#A14C32)">Top Languages</text>
-<circle cx="38" cy="69" r="4" fill="var(--rose,#925E6F)"/>
+<text x="30" y="40" font-size="22" fill="var(--gold,#80491E)">Top Languages</text>
+<circle cx="38" cy="69" r="4" fill="var(--gold,#80491E)"/>
 <text x="51" y="74" font-size="14" fill="var(--muted,#454E5A)">Lua</text>
 <text x="160" y="74" font-size="14" fill="var(--muted,#454E5A)">62.3%</text>
-<g aria-hidden="true"><rect x="51" y="79" width="142" height="2.5" rx="1.25" fill="var(--track,#E3E7EC)"/><rect x="51" y="79" width="88.4058" height="2.5" rx="1.25" fill="var(--rose,#925E6F)"/></g>
-<circle cx="38" cy="94.2" r="4" fill="var(--sand,#826649)"/>
+<g aria-hidden="true"><rect x="51" y="79" width="142" height="2.5" rx="1.25" fill="var(--track,#E3E7EC)"/><rect x="51" y="79" width="88.4058" height="2.5" rx="1.25" fill="var(--gold,#80491E)"/></g>
+<circle cx="38" cy="94.2" r="4" fill="var(--rose,#925E6F)"/>
 <text x="51" y="99.2" font-size="14" fill="var(--muted,#454E5A)">Python</text>
 <text x="160" y="99.2" font-size="14" fill="var(--muted,#454E5A)">17.6%</text>
-<g aria-hidden="true"><rect x="51" y="104.2" width="142" height="2.5" rx="1.25" fill="var(--track,#E3E7EC)"/><rect x="51" y="104.2" width="24.999" height="2.5" rx="1.25" fill="var(--sand,#826649)"/></g>
+<g aria-hidden="true"><rect x="51" y="104.2" width="142" height="2.5" rx="1.25" fill="var(--track,#E3E7EC)"/><rect x="51" y="104.2" width="24.999" height="2.5" rx="1.25" fill="var(--rose,#925E6F)"/></g>
 <circle cx="38" cy="119.4" r="4" fill="var(--slate,#586D77)"/>
 <text x="51" y="124.4" font-size="14" fill="var(--muted,#454E5A)">Rust</text>
 <text x="160" y="124.4" font-size="14" fill="var(--muted,#454E5A)">13.2%</text>
@@ -27,8 +27,8 @@
 <text x="160" y="174.8" font-size="14" fill="var(--muted,#454E5A)">4.4%</text>
 <g aria-hidden="true"><rect x="51" y="179.8" width="142" height="2.5" rx="1.25" fill="var(--track,#E3E7EC)"/><rect x="51" y="179.8" width="6.19422" height="2.5" rx="1.25" fill="var(--muted,#454E5A)"/></g>
 <g class="donut" aria-hidden="true">
-<path d="M268.0000 64.0000A44 44 0 0 1 308.7777 124.5280A44 44 0 0 1 237.3647 139.5829L249.8973 126.6626A26 26 0 0 0 292.0959 117.7666A26 26 0 0 0 268.0000 82.0000Z" fill="var(--rose,#925E6F)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
-<path d="M237.3647 139.5829A44 44 0 0 1 226.0376 94.7652L243.2041 100.1794A26 26 0 0 0 249.8973 126.6626Z" fill="var(--sand,#826649)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
+<path d="M268.0000 64.0000A44 44 0 0 1 308.7777 124.5280A44 44 0 0 1 237.3647 139.5829L249.8973 126.6626A26 26 0 0 0 292.0959 117.7666A26 26 0 0 0 268.0000 82.0000Z" fill="var(--gold,#80491E)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
+<path d="M237.3647 139.5829A44 44 0 0 1 226.0376 94.7652L243.2041 100.1794A26 26 0 0 0 249.8973 126.6626Z" fill="var(--rose,#925E6F)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M226.0376 94.7652A44 44 0 0 1 249.4335 68.1091L257.0289 84.4281A26 26 0 0 0 243.2041 100.1794Z" fill="var(--slate,#586D77)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M249.4335 68.1091A44 44 0 0 1 256.0909 65.6423L260.9628 82.9705A26 26 0 0 0 257.0289 84.4281Z" fill="var(--olive,#606F4B)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
 <path d="M256.0909 65.6423A44 44 0 0 1 268.0000 64.0000L268.0000 82.0000A26 26 0 0 0 260.9628 82.9705Z" fill="var(--muted,#454E5A)" stroke="var(--paper,#FAFBFC)" stroke-width="1.000" stroke-linejoin="round"/>
