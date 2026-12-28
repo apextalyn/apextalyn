@@ -511,6 +511,66 @@ class Profile(unittest.TestCase):
                         el.tag.rsplit("}", 1)[-1] in {"script", "foreignObject"} for el in root.iter()
                     ))
 
+    def test_invalid_project_names_fail_before_fetch_and_during_offline_checks(self):
+        for slug in ("owner-/repo", "-owner/repo", "owner/..", "owner/name/extra", "a" * 40 + "/repo",
+                     "Example/Project", None):
+            config = copy.deepcopy(self.config)
+            config["projects"].append({"repo": slug})
+            with self.subTest(slug=slug), patch.object(github, "_account", side_effect=AssertionError):
+                with self.assertRaises(CollectError):
+                    github.collect(config)
+                with self.assertRaises(ValueError):
+                    refresh.outputs(config, self.snapshot)
+
+    def test_only_a_list_can_configure_an_empty_profile(self):
+        snapshot = {**self.snapshot, "projects": {}}
+        for projects in ({}, "", None):
+            config = {**self.config, "projects": projects}
+            with self.subTest(projects=projects), patch.object(github, "_account", side_effect=AssertionError):
+                with self.assertRaises(CollectError):
+                    github.collect(config)
+                with self.assertRaises(ValueError):
+                    refresh.outputs(config, snapshot)
+        self.assertIn("README.md", refresh.outputs({**self.config, "projects": []}, snapshot))
+
+    def test_public_topics_follow_the_same_rules_in_both_paths(self):
+        slug = "example/project"
+        for fields in ({}, {"topics": None}, {"topics": [[]]}, {"topics": ["-tag"]},
+                       {"topics": ["x", "x"]}, {"topics": ["a" * 51]}, {"topics": [str(i) for i in range(21)]}):
+            data = {"full_name": slug, "private": False, "archived": False, **fields}
+            snapshot = copy.deepcopy(self.snapshot)
+            del snapshot["projects"][slug]["topics"]
+            snapshot["projects"][slug].update(fields)
+            with self.subTest(fields=fields), patch.object(github, "_api_json", return_value=(data, None)):
+                with self.assertRaisesRegex(CollectError, "topics"):
+                    github._project(slug)
+                with self.assertRaisesRegex(ValueError, "topics"):
+                    refresh.outputs(self.config, snapshot)
+
+    def test_release_links_validate_the_same_repo_and_tag_in_both_paths(self):
+        slug = "example/project"
+        prefix = f"https://github.com/{slug}/releases/tag/"
+        data = {"tag_name": "v1.0", "published_at": "2026-01-01T00:00:00Z", "draft": False}
+        with patch.object(github, "_api_json", return_value=(data, None)):
+            for url in (prefix + "v1.\n0", prefix.replace("/tag/", "/%74ag/") + "v1.0",
+                        prefix + "v1.0?draft", prefix + "v1.1", prefix.replace("example", "other") + "v1.0"):
+                with self.subTest(url=url):
+                    data["html_url"] = url
+                    with self.assertRaises(CollectError):
+                        github._latest_release(f"/repos/{slug}", slug)
+                    with self.assertRaises(ValueError):
+                        render._released_url(slug, {"tag": "v1.0", "url": url})
+            data.update(tag_name="build/v1+2", html_url=prefix + "build%2Fv1%2B2")
+            release = github._latest_release(f"/repos/{slug}", slug)
+            self.assertEqual(render._released_url(slug, release), ("build/v1+2", prefix + "build/v1%2B2"))
+
+    def test_snapshot_rejects_unlisted_and_duplicate_projects(self):
+        for slug in ("example/other", "Example/Project"):
+            snapshot = copy.deepcopy(self.snapshot)
+            snapshot["projects"][slug] = snapshot["projects"]["example/project"]
+            with self.subTest(slug=slug), self.assertRaisesRegex(ValueError, "unlisted or duplicate"):
+                refresh.outputs(self.config, snapshot)
+
     def test_repository_case_can_change_without_refreshing(self):
         config = copy.deepcopy(self.config)
         config["projects"][0]["repo"] = "Example/Project"

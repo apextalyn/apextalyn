@@ -8,9 +8,13 @@ from math import ceil, cos, sin, tau
 from pathlib import Path, PurePosixPath
 import re
 from unicodedata import east_asian_width
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote
 
-GITHUB = "https://github.com"
+if __package__:
+    from . import collect as github
+else:
+    import collect as github
+
 OUT = "assets/generated"
 PROFILE_WIDTH = 700
 # The GitHub profile sidebar and gutters leave a 700 px content column at 1134 px.
@@ -22,9 +26,6 @@ DONUT_OUTER, DONUT_INNER = 44, 26
 CARD_PAD = 30
 CARD_RADIUS = 6
 ROW_GAP = 25.2
-HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
-REPOSITORY = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
-TOPIC = re.compile(r"[a-z0-9][a-z0-9-]{0,49}\Z")
 INVALID_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 FONT = "Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
 PALETTES = {
@@ -85,30 +86,23 @@ def _plain(value: str) -> str:
 
 
 def _count(value: int) -> int:
-    if type(value) is not int or value < 0:
+    if not github.valid_count(value):
         raise ValueError("Snapshot counts must be non-negative integers")
     return value
 
 
 def _repo_parts(repo: str) -> tuple[str, str]:
-    owner, sep, name = repo.partition("/")
-    if not sep or not HANDLE.fullmatch(owner) or not REPOSITORY.fullmatch(name) or name in {".", ".."}:
+    parts = github.repository_parts(repo)
+    if not parts:
         raise ValueError("Expected a GitHub repository in owner/name form")
-    return owner, name
+    return parts
 
 
 def _released_url(repo: str, release: dict) -> tuple[str, str]:
-    tag = _plain(release["tag"])
-    url = release["url"]
-    target = urlsplit(url)
-    project, marker, tag_path = target.path.partition("/releases/tag/")
-    if (
-        not tag or not marker or target.scheme != "https" or target.netloc.lower() != "github.com"
-        or project.casefold() != f"/{repo}".casefold() or unquote(tag_path) != tag
-        or target.query or target.fragment or any(x in {"", ".", ".."} for x in tag.split("/"))
-    ):
+    tag = release["tag"]
+    if not github.valid_release_url(repo, tag, release["url"]):
         raise ValueError("Expected a release URL for the verified GitHub repository")
-    return tag, f"{GITHUB}/{repo}/releases/tag/{quote(tag, safe='/')}"
+    return tag, f"{github.WEB}/{repo}/releases/tag/{quote(tag, safe='/')}"
 
 
 def _source(root: Path, path: PurePosixPath) -> Path:
@@ -250,10 +244,8 @@ def _project_status(width: int, archived: bool, theme: dict, *, motion: bool) ->
     return items
 
 
-def _topic_tags(topics: list[str] | None, choices: list[str]) -> list[str]:
-    if topics is None:
-        return []
-    if not isinstance(topics, list) or not all(isinstance(item, str) and TOPIC.fullmatch(item) for item in topics):
+def _topic_tags(topics: list[str], choices: list[str]) -> list[str]:
+    if not github.valid_topics(topics):
         raise ValueError("Invalid public GitHub repository topics")
     verified = set(topics)
     ordered = (
@@ -687,9 +679,10 @@ def _centered_row(items: list[str]) -> str:
 def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
     """Return UTF-8 README/SVG outputs without writing to the checkout."""
     root = root.resolve()
-    account = config["account"]
-    info = snapshot["account"]
-    if not HANDLE.fullmatch(account) or info["login"].casefold() != account.casefold():
+    account, featured = github.configured_projects(config)
+    info = snapshot.get("account")
+    login = info.get("login") if isinstance(info, dict) else None
+    if not github.valid_login(login) or login.casefold() != account.casefold():
         raise ValueError("Snapshot must match the configured GitHub account")
     stats = _stats_rows(snapshot.get("stats"), info.get("created_at"))
     period = snapshot["stats"]
@@ -713,16 +706,12 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
     profile, months, profile_alt = _profile_data(account, info, snapshot, year)
 
     available = {repo.casefold(): facts for repo, facts in snapshot["projects"].items()}
+    if len(available) != len(snapshot["projects"]) or not available.keys() <= featured.keys():
+        raise ValueError("the saved snapshot contains an unlisted or duplicate project; refresh it")
     projects = []
-    seen = set()
 
-    for source in config["projects"]:
+    for key, source in featured.items():
         repo = source["repo"]
-        _, repo_name = _repo_parts(repo)
-        key = repo.casefold()
-        if key in seen:
-            raise ValueError("Featured repositories must be unique")
-        seen.add(key)
         facts = available.get(key)
         if facts is None:
             continue
@@ -744,7 +733,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
             metrics[name] = _count(value) if value is not None else None
         projects.append({
             "title": _plain(source["title"]), "summary": _plain(source["summary"]),
-            "repo": f"{GITHUB}/{repo}", "slug": repo_name.lower(),
+            "repo": f"{github.WEB}/{repo}", "slug": key.partition("/")[2],
             "archived": facts["archived"],
             "tags": _topic_tags(facts.get("topics"), source.get("tags", [])), **metrics,
             "release": _released_url(repo, facts["latest_release"]) if facts["latest_release"] else None,
@@ -855,7 +844,7 @@ def render(root: Path, config: dict, snapshot: dict) -> dict[str, bytes]:
                              source=f'<source media="{reduced}" srcset="{OUT}/stats-still.svg">')
     language_picture = _picture("languages", languages_alt, PAIR_CARD_WIDTH,
                                 source=f'<source media="{reduced}" srcset="{OUT}/languages-still.svg">')
-    stats_html = f'<a href="{GITHUB}/{account}">{stats_picture}</a>'
+    stats_html = f'<a href="{github.WEB}/{account}">{stats_picture}</a>'
     activity_source = (
         f'<source media="{COMPACT_MEDIA} and {reduced}" srcset="{OUT}/activity-compact-still.svg">'
         f'<source media="{COMPACT_MEDIA}" srcset="{OUT}/activity-compact.svg">'

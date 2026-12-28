@@ -55,12 +55,6 @@ def json_bytes(value):
 
 
 def outputs(config, snapshot):
-    if snapshot.get("account", {}).get("login", "").casefold() != config["account"].casefold():
-        raise ValueError("the saved snapshot is for another account")
-    known = {project["repo"].casefold() for project in config["projects"]}
-    saved = {repo.casefold() for repo in snapshot["projects"]}
-    if len(saved) != len(snapshot["projects"]) or not saved.issubset(known):
-        raise ValueError("the saved snapshot contains an unlisted or duplicate project; refresh it")
     files = render(ROOT, config, snapshot)
     if "README.md" not in files or not any(CARD.fullmatch(name) for name in files):
         raise ValueError("the renderer did not generate the profile README and cards")

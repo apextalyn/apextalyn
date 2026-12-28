@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 _API = "https://api.github.com"
-_PROFILE = "https://github.com"
+WEB = "https://github.com"
 _VERSION = "2026-03-10"
 _PER_PAGE = 100
 _MAX_PAGES = 3
@@ -28,7 +28,7 @@ _MAX_RATE_LIMIT_WAIT = 90
 _ABSENT = object()
 _LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\Z")
 _REPO = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
-_TOPIC = re.compile(r"[a-z0-9-]{1,50}\Z")
+_TOPIC = re.compile(r"[a-z0-9][a-z0-9-]{0,49}\Z")
 _LINK_REL = re.compile(r'<[^>]+>\s*;\s*rel="([^"]+)"')
 
 
@@ -206,7 +206,7 @@ def parse_contributions(html: str, today: date) -> dict:
 
 
 def _profile_contributions(login, today):
-    request = Request(f"{_PROFILE}/users/{login}/contributions", method="GET", headers={
+    request = Request(f"{WEB}/users/{login}/contributions", method="GET", headers={
         "Accept": "text/html",
         "Accept-Language": "en-US,en;q=0.9",
         "Cache-Control": "no-cache",
@@ -234,9 +234,13 @@ def _object(value, context):
     return value
 
 
+def valid_count(value):
+    return type(value) is int and value >= 0
+
+
 def _count(record, key, context):
     value = record.get(key)
-    if type(value) is not int or value < 0:
+    if not valid_count(value):
         raise CollectError(f"Invalid {key} for {context}")
     return value
 
@@ -250,32 +254,52 @@ def _day(value, context):
         raise CollectError(f"Invalid UTC timestamp for {context}") from None
 
 
-def _configured_names(config):
+def valid_login(name):
+    return isinstance(name, str) and _LOGIN.fullmatch(name) is not None
+
+
+def _valid_repo_name(name):
+    return isinstance(name, str) and name not in (".", "..") and _REPO.fullmatch(name) is not None
+
+
+def repository_parts(slug):
+    if isinstance(slug, str):
+        owner, _, name = slug.partition("/")
+        if valid_login(owner) and _valid_repo_name(name):
+            return owner, name
+    return None
+
+
+def valid_topics(topics):
+    return (isinstance(topics, list) and len(topics) <= 20
+            and all(isinstance(topic, str) and _TOPIC.fullmatch(topic) for topic in topics)
+            and len(set(topics)) == len(topics))
+
+
+def configured_projects(config):
+    """Validate the account and index featured projects by case-insensitive repository name."""
     account = config.get("account") if isinstance(config, dict) else None
-    if not isinstance(account, str) or not _LOGIN.fullmatch(account):
-        raise CollectError("Invalid GitHub account in profile config")
+    if not valid_login(account):
+        raise ValueError("Invalid GitHub account in profile config")
     projects = config.get("projects")
     if not isinstance(projects, list):
-        raise CollectError("Expected projects in profile config")
-    names = []
-    seen = set()
+        raise ValueError("Expected a list of projects in profile config")
+    featured = {}
     for entry in projects:
         slug = entry.get("repo") if isinstance(entry, dict) else None
-        parts = slug.split("/") if isinstance(slug, str) else []
-        if (len(parts) != 2 or not _LOGIN.fullmatch(parts[0])
-                or not _REPO.fullmatch(parts[1]) or parts[1] in (".", "..")):
-            raise CollectError("Invalid repository name in profile config")
-        if slug.casefold() in seen:
-            raise CollectError("Duplicate repository in profile config")
-        seen.add(slug.casefold())
-        names.append(slug)
-    return account, names
+        if not repository_parts(slug):
+            raise ValueError("Invalid repository name in profile config")
+        key = slug.casefold()
+        if key in featured:
+            raise ValueError("Duplicate repository in profile config")
+        featured[key] = entry
+    return account, featured
 
 
 def _account(name, token=None):
     data = _object(_api_json(f"/users/{name}", token=token)[0], "the GitHub account")
     login = data.get("login")
-    if not isinstance(login, str) or login.casefold() != name.casefold():
+    if not valid_login(login) or login.casefold() != name.casefold():
         raise CollectError("Public GitHub account did not match profile config")
     created = _day(data.get("created_at"), "the GitHub account")
     if created > datetime.now(UTC).date():
@@ -284,6 +308,20 @@ def _account(name, token=None):
         key: _count(data, key, "the GitHub account")
         for key in ("public_repos", "followers", "following")
     }}
+
+
+def valid_release_url(repo, tag, url):
+    if (not isinstance(tag, str) or not tag.isprintable() or " " in tag
+            or any(part in ("", ".", "..") for part in tag.split("/"))
+            or not isinstance(url, str) or not url.isprintable() or " " in url):
+        return False
+    try:
+        target = urlsplit(url)
+        project, _, encoded = target.path.partition("/releases/tag/")
+        return (f"{target.scheme}://{target.netloc}" == WEB and not target.query and not target.fragment
+                and project.casefold() == f"/{repo}".casefold() and unquote(encoded, errors="strict") == tag)
+    except ValueError:
+        return False
 
 
 def _latest_release(path, repo, *, token=None):
@@ -300,21 +338,9 @@ def _latest_release(path, repo, *, token=None):
     release = _object(record, f"the latest public release of {repo}")
     tag = release.get("tag_name")
     url = release.get("html_url")
-    if (release.get("draft") is not False or not isinstance(tag, str) or not tag
-            or not tag.isprintable() or any(part in ("", ".", "..") for part in tag.split("/"))
-            or not isinstance(url, str) or any(c.isspace() for c in url)):
+    if release.get("draft") is not False or not valid_release_url(repo, tag, url):
         raise CollectError(f"Invalid published release for {repo}")
     _day(release.get("published_at"), "the public release")
-    prefix = f"/{repo}/releases/tag/"
-    try:
-        parsed = urlsplit(url)
-        link_path = unquote(parsed.path, errors="strict")
-    except (ValueError, UnicodeError):
-        raise CollectError(f"Invalid release URL for {repo}") from None
-    if (parsed.scheme != "https" or parsed.netloc != "github.com" or parsed.query
-            or parsed.fragment or not link_path.casefold().startswith(prefix.casefold())
-            or link_path[len(prefix):] != tag):
-        raise CollectError(f"Release URL does not match the repository and tag for {repo}")
     return {"tag": tag, "url": url}
 
 
@@ -409,14 +435,12 @@ def _project(slug, today=None, *, token=None):
         return None
     data = _object(data, f"the public repository {slug}")
     full_name = data.get("full_name")
-    if (not isinstance(full_name, str) or full_name.casefold() != slug.casefold()
+    if (not repository_parts(full_name) or full_name.casefold() != slug.casefold()
             or data.get("private") is not False or data.get("visibility", "public") != "public"
             or type(data.get("archived")) is not bool):
         raise CollectError(f"Repository is not the expected public repository: {slug}")
     topics = data.get("topics")
-    if (not isinstance(topics, list) or len(topics) > 20
-            or any(not isinstance(topic, str) or not _TOPIC.fullmatch(topic) for topic in topics)
-            or len(set(topics)) != len(topics)):
+    if not valid_topics(topics):
         raise CollectError(f"Invalid public topics for {slug}")
     return {
         "stars": _count(data, "stargazers_count", f"stars for {slug}"),
@@ -462,10 +486,10 @@ def _owned_repositories(login, expected_repos, *, token=None):
         for value in rows:
             repo_id = _public_repository_id(value)
             owner = _object(value.get("owner"), "a public repository owner").get("login")
-            if not isinstance(owner, str) or owner.casefold() != login.casefold():
+            if not valid_login(owner) or owner.casefold() != login.casefold():
                 raise CollectError("GitHub returned a repository outside the owned scope")
             name = value.get("name")
-            if not isinstance(name, str) or not _REPO.fullmatch(name) or name in (".", ".."):
+            if not _valid_repo_name(name):
                 raise CollectError("Invalid owned public repository name")
             slug = f"{login}/{name}".casefold()
             if repo_id in seen or slug in repo_ids:
@@ -505,7 +529,7 @@ def _search_page(kind, query, *, per_page=1, page=1, sort="created"):
 
 def _check_author(value, key, login):
     author = _object(value.get(key), "an indexed GitHub author").get("login")
-    if not isinstance(author, str) or author.casefold() != login.casefold():
+    if not valid_login(author) or author.casefold() != login.casefold():
         raise CollectError("A public GitHub search result did not match the author scope")
 
 
@@ -530,8 +554,7 @@ def _authored_issues(login, first, today, *, pull_requests, contribution_slugs):
         url = record.get("repository_url")
         prefix = _API + "/repos/"
         slug = url.removeprefix(prefix) if isinstance(url, str) and url.startswith(prefix) else ""
-        owner, sep, repo = slug.partition("/")
-        if not sep or not _LOGIN.fullmatch(owner) or not _REPO.fullmatch(repo) or repo in (".", ".."):
+        if not repository_parts(slug):
             raise CollectError("Invalid repository in GitHub issue or PR search")
         contribution_slugs.add(slug.casefold())
     # total_count covers all pages; the preview page only supplies verified repo evidence.
@@ -645,7 +668,7 @@ def _event_repositories(login, token, *, first, today):
             event = _object(record, "a public event")
             actor = _object(event.get("actor"), "a public event actor").get("login")
             event_id = event.get("id")
-            if (event.get("public") is not True or not isinstance(actor, str)
+            if (event.get("public") is not True or not valid_login(actor)
                     or actor.casefold() != login.casefold()
                     or not isinstance(event_id, str) or not event_id):
                 raise CollectError("GitHub Events response did not match the public account scope")
@@ -705,7 +728,10 @@ def collect(config: dict, token: str | None = None, *, workflow_repo: str | None
                               or any(not 33 <= ord(c) <= 126 for c in token)):
         raise CollectError("Invalid GitHub token")
     today = datetime.now(UTC).date()
-    name, slugs = _configured_names(config)
+    try:
+        name, featured = configured_projects(config)
+    except ValueError as error:
+        raise CollectError(str(error)) from error
 
     def project_token(slug):
         # GITHUB_TOKEN cannot read private data outside its workflow repository.
@@ -713,7 +739,8 @@ def collect(config: dict, token: str | None = None, *, workflow_repo: str | None
 
     account = _account(name, token)
     projects = {}
-    for slug in slugs:
+    for entry in featured.values():
+        slug = entry["repo"]
         project = _project(slug, today, token=project_token(slug))
         if project is not None:
             projects[slug] = project

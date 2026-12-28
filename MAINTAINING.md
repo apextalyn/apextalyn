@@ -31,7 +31,9 @@ A hard interruption can leave partial changes. Run `--check` before using
 the outputs after an interruption.
 
 Use `--render` to regenerate the layout from that snapshot after editing copy or
-styling. Edit `profile.json` rather than the generated README. Projects share
+styling. Edit `profile.json` to change the generated README. The collector and
+renderer share the project, login, topic, count and release link checks in
+[`scripts/collect.py`](scripts/collect.py). Projects share
 rows of two equal cards that wrap on narrow screens, like the Stats cards.
 A single available project gets a full-width card and a compact mobile variant.
 Add projects in `profile.json`, keep raster images in `assets/source/`, and
