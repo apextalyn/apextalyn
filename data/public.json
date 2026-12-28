@@ -372,7 +372,7 @@
       3,
       6,
       30,
-      3
+      7
     ],
     "end": "2026-12-28",
     "start": "2025-12-29"
@@ -392,17 +392,17 @@
     "apextalyn/ashenmere-ascii": {
       "C": 43198,
       "HLSL": 3862,
-      "PowerShell": 41692,
-      "Python": 88947,
-      "Rust": 277703,
+      "PowerShell": 46863,
+      "Python": 100500,
+      "Rust": 297642,
       "Shell": 2116,
-      "Slint": 53554
+      "Slint": 63915
     }
   },
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 99,
+      "downloads": 110,
       "forks": 0,
       "languages": {
         "Lua": 1296989,
@@ -423,20 +423,20 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 40,
+      "downloads": 54,
       "forks": 0,
       "languages": {
         "C": 43198,
         "HLSL": 3862,
-        "PowerShell": 41692,
-        "Python": 88947,
-        "Rust": 277703,
+        "PowerShell": 46863,
+        "Python": 100500,
+        "Rust": 297642,
         "Shell": 2116,
-        "Slint": 53554
+        "Slint": 63915
       },
       "latest_release": {
-        "tag": "v0.1.2",
-        "url": "https://github.com/apextalyn/ashenmere-ascii/releases/tag/v0.1.2"
+        "tag": "v0.1.3",
+        "url": "https://github.com/apextalyn/ashenmere-ascii/releases/tag/v0.1.3"
       },
       "stars": 3,
       "topics": [
@@ -452,7 +452,7 @@
     }
   },
   "stats": {
-    "commits": 122,
+    "commits": 126,
     "contributed_to": 5,
     "end": "2026-12-28",
     "issues": 0,
