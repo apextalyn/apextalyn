@@ -335,7 +335,6 @@
       0,
       0,
       0,
-      0,
       1,
       1,
       0,
@@ -372,10 +371,11 @@
       3,
       6,
       30,
-      7
+      10,
+      0
     ],
-    "end": "2026-12-28",
-    "start": "2025-12-29"
+    "end": "2026-12-29",
+    "start": "2025-12-30"
   },
   "language_exclusions": {
     "apextalyn/armada": "fork",
@@ -383,17 +383,17 @@
   },
   "owned_languages": {
     "apextalyn/aether-architect": {
-      "Lua": 1296989,
-      "Python": 132686
+      "Lua": 1290498,
+      "Python": 137387
     },
     "apextalyn/apextalyn": {
-      "Python": 148323
+      "Python": 151295
     },
     "apextalyn/ashenmere-ascii": {
       "C": 43198,
       "HLSL": 3862,
-      "PowerShell": 46863,
-      "Python": 100500,
+      "PowerShell": 47673,
+      "Python": 104626,
       "Rust": 297642,
       "Shell": 2116,
       "Slint": 63915
@@ -402,11 +402,11 @@
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 110,
+      "downloads": 122,
       "forks": 0,
       "languages": {
-        "Lua": 1296989,
-        "Python": 132686
+        "Lua": 1290498,
+        "Python": 137387
       },
       "latest_release": {
         "tag": "v0.8.0",
@@ -423,13 +423,13 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 54,
+      "downloads": 60,
       "forks": 0,
       "languages": {
         "C": 43198,
         "HLSL": 3862,
-        "PowerShell": 46863,
-        "Python": 100500,
+        "PowerShell": 47673,
+        "Python": 104626,
         "Rust": 297642,
         "Shell": 2116,
         "Slint": 63915
@@ -452,9 +452,9 @@
     }
   },
   "stats": {
-    "commits": 126,
+    "commits": 129,
     "contributed_to": 5,
-    "end": "2026-12-28",
+    "end": "2026-12-29",
     "issues": 0,
     "prs": 5,
     "stars": 7,
