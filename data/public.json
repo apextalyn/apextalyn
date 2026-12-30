@@ -334,7 +334,6 @@
       0,
       0,
       0,
-      0,
       1,
       1,
       0,
@@ -372,10 +371,11 @@
       6,
       30,
       10,
+      0,
       0
     ],
-    "end": "2026-12-29",
-    "start": "2025-12-30"
+    "end": "2026-12-30",
+    "start": "2025-12-31"
   },
   "language_exclusions": {
     "apextalyn/armada": "fork",
@@ -402,7 +402,7 @@
   "projects": {
     "apextalyn/aether-architect": {
       "archived": false,
-      "downloads": 122,
+      "downloads": 124,
       "forks": 0,
       "languages": {
         "Lua": 1290498,
@@ -423,7 +423,7 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 60,
+      "downloads": 61,
       "forks": 0,
       "languages": {
         "C": 43198,
@@ -453,8 +453,8 @@
   },
   "stats": {
     "commits": 129,
-    "contributed_to": 5,
-    "end": "2026-12-29",
+    "contributed_to": 6,
+    "end": "2026-12-30",
     "issues": 0,
     "prs": 5,
     "stars": 7,
