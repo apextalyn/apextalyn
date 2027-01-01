@@ -332,7 +332,6 @@
       0,
       0,
       0,
-      0,
       1,
       1,
       0,
@@ -372,10 +371,11 @@
       10,
       0,
       0,
+      0,
       0
     ],
-    "end": "2026-12-31",
-    "start": "2026-01-01"
+    "end": "2027-01-01",
+    "start": "2026-01-02"
   },
   "language_exclusions": {
     "apextalyn/armada": "fork",
@@ -423,7 +423,7 @@
     },
     "apextalyn/ashenmere-ascii": {
       "archived": false,
-      "downloads": 61,
+      "downloads": 63,
       "forks": 0,
       "languages": {
         "C": 43198,
@@ -454,7 +454,7 @@
   "stats": {
     "commits": 129,
     "contributed_to": 6,
-    "end": "2026-12-31",
+    "end": "2027-01-01",
     "issues": 0,
     "prs": 5,
     "stars": 7,
